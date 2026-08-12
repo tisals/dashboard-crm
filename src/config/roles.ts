@@ -1,7 +1,7 @@
 /**
  * Configuración de Roles y Permisos
- * CRM Tecnoinnsoft Dashboard
- * 
+ * Minerva Dashboard
+ *
  * Roles definidos:
  * - super_admin: Acceso total a todo
  * - comercial: CRM Dashboard + gestión de CRM

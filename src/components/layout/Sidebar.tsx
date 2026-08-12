@@ -136,7 +136,7 @@ export function Sidebar({ onMobileNavClick }: SidebarProps) {
       {/* Logo */}
       {/* Logo */}
       <div className="mb-6">
-        <h1 className="text-lg font-bold text-teal-500">CRM Tecnoinnsoft</h1>
+        <h1 className="text-lg font-bold text-teal-500">Minerva</h1>
         <p className="text-xs text-slate-500 mt-0.5">ERP Comercial</p>
       </div>
 

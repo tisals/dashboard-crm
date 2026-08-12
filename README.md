@@ -1,4 +1,4 @@
-# Dashboard CRM Tecnoinnsoft
+# Dashboard Minerva
 
 Dashboard administrativo del CRM con diseño **móvil first**.
 
@@ -116,4 +116,4 @@ El dashboard se conecta al CRM Laravel en `http://localhost:8001/api/v1`
 
 ---
 
-*Dashboard para CRM Tecnoinnsoft - Diseño móvil first*
+*Dashboard para Minerva - Diseño móvil first*
