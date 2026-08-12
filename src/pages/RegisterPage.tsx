@@ -57,6 +57,7 @@ export function RegisterPage() {
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
+          <img src="/minerva-logo.svg" alt="Minerva" className="w-16 h-16 mx-auto mb-3" />
           <h1 className="text-2xl font-bold text-teal-500">Minerva</h1>
           <p className="text-slate-400 mt-2">Crea tu cuenta</p>
         </div>

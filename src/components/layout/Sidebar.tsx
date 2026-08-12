@@ -135,9 +135,12 @@ export function Sidebar({ onMobileNavClick }: SidebarProps) {
     <aside className="w-64 h-screen sticky top-0 bg-slate-900 border-r border-slate-700 p-4 flex flex-col shrink-0">
       {/* Logo */}
       {/* Logo */}
-      <div className="mb-6">
-        <h1 className="text-lg font-bold text-teal-500">Minerva</h1>
-        <p className="text-xs text-slate-500 mt-0.5">ERP Comercial</p>
+      <div className="mb-6 flex items-center gap-2.5">
+        <img src="/minerva-logo.svg" alt="Minerva" className="w-9 h-9" />
+        <div>
+          <h1 className="text-lg font-bold text-teal-500">Minerva</h1>
+          <p className="text-xs text-slate-500 mt-0.5">ERP Comercial</p>
+        </div>
       </div>
 
       {/* Navigation */}
