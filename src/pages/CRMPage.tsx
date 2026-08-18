@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useCallback, useRef, memo } from 'react'
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery, keepPreviousData } from '@tanstack/react-query'
-import { useSearchParams, useOutletContext } from 'react-router-dom'
+import { useSearchParams, useOutletContext, Link } from 'react-router-dom'
 import {
   DndContext,
   DragOverlay,
@@ -39,6 +39,7 @@ import {
   getProductos,
   getMaestros,
   getEntidadUsuarios,
+  getEntidad,
   deleteOportunidad,
   versionarOportunidad,
   bulkMoveOportunidades,
@@ -782,11 +783,24 @@ export function CRMPage() {
 
   // Initialize filters from URL params (e.g. when navigated from DirectorioPage)
   useEffect(() => {
-    const entidadId = searchParams.get('entidad_id')
-    if (entidadId) {
-      setFilters(prev => prev.entidad_id === entidadId ? prev : { ...prev, entidad_id: entidadId })
-    }
+    const entidadId = searchParams.get('entidad_id') ?? ''
+    setFilters(prev => prev.entidad_id === entidadId ? prev : { ...prev, entidad_id: entidadId })
   }, [searchParams])
+
+  // Read deep-link filter for chip display (independent of filters state so the chip
+  // disappears immediately when the user clicks "Quitar filtro" without waiting
+  // for the filters state to settle).
+  const filterEntidadIdRaw = searchParams.get('entidad_id')
+  const filterEntidadId = filterEntidadIdRaw ? Number(filterEntidadIdRaw) : null
+
+  // Fetch the entidad name to show in the chip when arriving from a deep link
+  const { data: filterEntidadData } = useQuery({
+    queryKey: ['entidad', filterEntidadId],
+    queryFn: () => getEntidad(filterEntidadId!),
+    enabled: filterEntidadId !== null,
+    staleTime: 5 * 60 * 1000,
+  })
+  const filterEntidadName = filterEntidadData?.data?.nombre
 
   // Input value is local + immediate; filters.search is debounced so the
   // query only refires after the user stops typing.
@@ -1463,6 +1477,27 @@ export function CRMPage() {
         inputSearch={searchInput}
         onSearchChange={setSearchInput}
       />
+
+      {/* Active filter chip — shown when arriving from a deep link like
+          /crm?entidad_id=X (e.g. user clicked an oportunidad from DirectorioPage) */}
+      {filterEntidadId !== null && (
+        <div className="flex items-center gap-2 px-4 py-2.5 bg-teal-900/20 border border-teal-700/40 rounded-xl">
+          <span className="text-xs font-semibold uppercase tracking-wider text-teal-400">
+            Filtrando por
+          </span>
+          <span className="text-sm text-slate-200 font-medium">
+            {filterEntidadName ?? `Entidad #${filterEntidadId}`}
+          </span>
+          <div className="flex-1" />
+          <Link
+            to="/crm/oportunidad"
+            className="text-sm text-slate-300 hover:text-teal-300 flex items-center gap-1 transition-colors"
+          >
+            <X size={14} />
+            Quitar filtro
+          </Link>
+        </div>
+      )}
 
       {/* Bulk Actions Bar */}
       {selectedOppIds.size > 0 && (
