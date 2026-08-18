@@ -517,6 +517,7 @@ export function DirectorioPage() {
                     key={contacto.id}
                     contacto={contacto}
                     entidadId={selectedEntityId ?? undefined}
+                    entidadNombre={selectedEntity?.nombre}
                     onLogged={() => {
                       queryClient.invalidateQueries({ queryKey: ['contactos'] });
                       queryClient.invalidateQueries({ queryKey: ['seguimientos'] });

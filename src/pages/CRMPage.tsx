@@ -2199,7 +2199,9 @@ export function CRMPage() {
           contactoId={seguimientoContacto.id}
           contactoNombre={seguimientoContacto.nombre}
           oportunidadId={selectedOportunidadId ?? undefined}
+          oportunidadCodigo={selectedOpp?.codigo}
           entidadId={selectedOpp?.entidad_id}
+          entidadNombre={selectedOpp?.entidad_nombre}
           onClose={() => {
             setShowSeguimientoModal(false)
             setSeguimientoContacto(null)

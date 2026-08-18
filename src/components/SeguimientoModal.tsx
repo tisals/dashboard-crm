@@ -7,7 +7,9 @@ interface Props {
   contactoId: number
   contactoNombre: string
   oportunidadId?: number
+  oportunidadCodigo?: string
   entidadId?: number
+  entidadNombre?: string
   onClose: () => void
   onLogged: () => void
 }
@@ -28,7 +30,9 @@ export function SeguimientoModal({
   contactoId,
   contactoNombre,
   oportunidadId,
+  oportunidadCodigo,
   entidadId,
+  entidadNombre,
   onClose,
   onLogged,
 }: Props) {
@@ -83,7 +87,6 @@ export function SeguimientoModal({
         <div className="flex items-center justify-between mb-6">
           <div>
             <h2 className="text-lg font-bold text-slate-200">Registrar Seguimiento</h2>
-            <p className="text-sm text-slate-400">{contactoNombre}</p>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-200">
             <X size={20} />
@@ -95,6 +98,28 @@ export function SeguimientoModal({
             {error}
           </div>
         )}
+
+        {/* Contexto: entidad / contacto / oportunidad (read-only, stacked) */}
+        <div className="mb-5 p-4 bg-slate-900/60 border border-slate-700 rounded-xl space-y-3">
+          <div>
+            <label className="block text-xs text-slate-500 mb-1">Entidad</label>
+            <div className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-slate-300 text-sm">
+              {entidadNombre || '—'}
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs text-slate-500 mb-1">Contacto</label>
+            <div className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-slate-300 text-sm">
+              {contactoNombre}
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs text-slate-500 mb-1">Oportunidad</label>
+            <div className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-slate-300 text-sm">
+              {oportunidadCodigo || '—'}
+            </div>
+          </div>
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
           {/* Tipo */}
