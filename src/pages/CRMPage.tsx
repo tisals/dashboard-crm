@@ -36,6 +36,7 @@ import {
   getDetallesOportunidad,
   createDetalleOportunidad,
   updateDetalleOportunidad,
+  deleteDetalleOportunidad,
   getProductos,
   getMaestros,
   getEntidadUsuarios,
@@ -1215,8 +1216,18 @@ export function CRMPage() {
     setLineasError(null)
     setLineasSuccess(false)
     try {
+      // DELTA-SYNC: detectar líneas que existían en el backend pero fueron removidas localmente
+      const lineasIds = new Set(lineas.filter(l => l.id != null).map(l => l.id))
+      const deletedIds = detallesData
+        .filter(d => !lineasIds.has(d.id))
+        .map(d => d.id)
+
+      for (const deletedId of deletedIds) {
+        await deleteDetalleOportunidad(deletedId)
+      }
+
       const validLines = lineas.filter(l => l.producto_id)
-      if (validLines.length === 0) {
+      if (validLines.length === 0 && deletedIds.length === 0) {
         setLineasError('Agregá al menos un producto a las líneas.')
         return
       }
