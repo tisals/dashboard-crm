@@ -371,9 +371,9 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
   }
 
   return (
-    <div className="flex flex-wrap gap-3">
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
       {/* Search / Código */}
-      <div className="relative flex-1 min-w-40">
+      <div className="relative">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" style={{ top: '50%' }} />
         <input
           type="text"
@@ -391,7 +391,7 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
       <select
         value={filters.estado}
         onChange={e => onChange({ ...filters, estado: e.target.value })}
-        className="px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
+        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
       >
         <option value="">Todos los estados</option>
         {estadosOptions.map(col => (
@@ -403,7 +403,7 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
       <div className="relative">
         <button
           onClick={() => setShowEntidadSearch(v => !v)}
-          className="px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-sm text-left min-w-40 flex items-center justify-between gap-2"
+          className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-sm text-left flex items-center justify-between gap-2"
         >
           <span className={filters.entidad_id && entidadName ? 'text-slate-200' : 'text-slate-500'}>
             {filters.entidad_id && entidadName ? entidadName : 'Todas las entidades'}
@@ -445,7 +445,7 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
       <select
         value={filters.producto_id}
         onChange={e => onChange({ ...filters, producto_id: e.target.value })}
-        className="px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
+        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
       >
         <option value="">Todos los productos</option>
         {(productos ?? []).map(p => (
@@ -458,7 +458,7 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
         type="date"
         value={filters.fecha_desde}
         onChange={e => onChange({ ...filters, fecha_desde: e.target.value })}
-        className="px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
+        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
         placeholder="Desde"
       />
 
@@ -467,7 +467,7 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
         type="date"
         value={filters.fecha_hasta}
         onChange={e => onChange({ ...filters, fecha_hasta: e.target.value })}
-        className="px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
+        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
         placeholder="Hasta"
       />
     </div>
