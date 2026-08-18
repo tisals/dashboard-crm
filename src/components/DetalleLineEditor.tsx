@@ -136,7 +136,7 @@ function LineRow({
           onChange={e => onUpdate('descripcion', e.target.value)}
           placeholder="Descripción detallada del ítem..."
           rows={2}
-          className="w-full px-2 py-1.5 bg-slate-800 border border-slate-600 rounded-lg text-slate-200 text-xs focus:outline-none focus:border-teal-500 resize-none"
+          className="w-full px-2 py-1.5 bg-slate-800 border border-slate-600 rounded-lg text-slate-200 text-xs focus:outline-none focus:border-teal-500"
         />
       </div>
 

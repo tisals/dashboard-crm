@@ -630,7 +630,7 @@ function NuevaOportunidadModal({
             onChange={e => setObservaciones(e.target.value)}
             rows={3}
             placeholder="Notas iniciales..."
-            className="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500 resize-none"
+            className="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500"
           />
         </div>
 
@@ -1963,7 +1963,7 @@ export function CRMPage() {
                     onChange={e => setQuickSegTexto(e.target.value)}
                     placeholder="Notas del seguimiento..."
                     rows={2}
-                    className="w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-slate-200 text-sm focus:outline-none focus:border-teal-500 resize-none"
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-slate-200 text-sm focus:outline-none focus:border-teal-500"
                   />
                   <div className="grid grid-cols-2 gap-2">
                     <input
