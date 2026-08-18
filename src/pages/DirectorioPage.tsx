@@ -690,7 +690,7 @@ export function DirectorioPage() {
       )}
       {showContactoForm && (
         <ContactoFormModal
-          mode="split"
+          mode="overlay"
           entidadId={selectedEntityId!}
           contacto={editContacto ?? undefined}
           entidades={entidades}
