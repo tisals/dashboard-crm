@@ -122,7 +122,7 @@ function LineRow({
         <button
           onClick={onRemove}
           className="p-1.5 text-slate-500 hover:text-red-400 rounded-lg hover:bg-slate-800 transition-colors shrink-0"
-          title={total > 1 ? 'Eliminar línea' : undefined}
+          title="Eliminar línea"
         >
           <X size={14} />
         </button>
@@ -136,7 +136,7 @@ function LineRow({
           onChange={e => onUpdate('descripcion', e.target.value)}
           placeholder="Descripción detallada del ítem..."
           rows={2}
-          className="w-full px-2 py-1.5 bg-slate-800 border border-slate-600 rounded-lg text-slate-200 text-xs focus:outline-none focus:border-teal-500 resize-none"
+          className="w-full px-2 py-1.5 bg-slate-800 border border-slate-600 rounded-lg text-slate-200 text-xs focus:outline-none focus:border-teal-500"
         />
       </div>
 
@@ -193,7 +193,6 @@ export function DetalleLineEditor({ lines, onChange }: Props) {
   }
 
   function removeLine(i: number) {
-    if (lines.length <= 1) return
     onChange(lines.filter((_, idx) => idx !== i))
   }
 

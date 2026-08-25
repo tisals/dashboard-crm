@@ -208,8 +208,8 @@ export function DirectorioPage() {
         </div>
 
         {/* Search & Filters */}
-        <div className="flex gap-4 mt-6">
-          <div className="flex-1 relative">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
+          <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
             <input
               type="text"
@@ -222,7 +222,7 @@ export function DirectorioPage() {
           <select
             value={estadoFilter}
             onChange={(e) => setEstadoFilter(e.target.value)}
-            className="px-4 py-2.5 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500 min-w-[180px]"
+            className="px-4 py-2.5 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500"
           >
             <option value="Prospecto,Cliente">Prospectos y Clientes</option>
             <option value="Prospecto">Solo Prospectos</option>
@@ -238,7 +238,7 @@ export function DirectorioPage() {
               setSortBy(b);
               setSortOrder(o);
             }}
-            className="px-4 py-2.5 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500 min-w-[180px]"
+            className="px-4 py-2.5 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500"
           >
             <option value="created_at:desc">Más recientes</option>
             <option value="created_at:asc">Más antiguos</option>
@@ -517,6 +517,7 @@ export function DirectorioPage() {
                     key={contacto.id}
                     contacto={contacto}
                     entidadId={selectedEntityId ?? undefined}
+                    entidadNombre={selectedEntity?.nombre}
                     onLogged={() => {
                       queryClient.invalidateQueries({ queryKey: ['contactos'] });
                       queryClient.invalidateQueries({ queryKey: ['seguimientos'] });
@@ -690,7 +691,7 @@ export function DirectorioPage() {
       )}
       {showContactoForm && (
         <ContactoFormModal
-          mode="split"
+          mode="overlay"
           entidadId={selectedEntityId!}
           contacto={editContacto ?? undefined}
           entidades={entidades}

@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useCallback, useRef, memo } from 'react'
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery, keepPreviousData } from '@tanstack/react-query'
-import { useSearchParams, useOutletContext } from 'react-router-dom'
+import { useSearchParams, useOutletContext, Link } from 'react-router-dom'
 import {
   DndContext,
   DragOverlay,
@@ -36,9 +36,11 @@ import {
   getDetallesOportunidad,
   createDetalleOportunidad,
   updateDetalleOportunidad,
+  deleteDetalleOportunidad,
   getProductos,
   getMaestros,
   getEntidadUsuarios,
+  getEntidad,
   deleteOportunidad,
   versionarOportunidad,
   bulkMoveOportunidades,
@@ -370,9 +372,9 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
   }
 
   return (
-    <div className="flex flex-wrap gap-3">
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
       {/* Search / Código */}
-      <div className="relative flex-1 min-w-40">
+      <div className="relative">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" style={{ top: '50%' }} />
         <input
           type="text"
@@ -390,7 +392,7 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
       <select
         value={filters.estado}
         onChange={e => onChange({ ...filters, estado: e.target.value })}
-        className="px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
+        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
       >
         <option value="">Todos los estados</option>
         {estadosOptions.map(col => (
@@ -402,7 +404,7 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
       <div className="relative">
         <button
           onClick={() => setShowEntidadSearch(v => !v)}
-          className="px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-sm text-left min-w-40 flex items-center justify-between gap-2"
+          className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-sm text-left flex items-center justify-between gap-2"
         >
           <span className={filters.entidad_id && entidadName ? 'text-slate-200' : 'text-slate-500'}>
             {filters.entidad_id && entidadName ? entidadName : 'Todas las entidades'}
@@ -444,7 +446,7 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
       <select
         value={filters.producto_id}
         onChange={e => onChange({ ...filters, producto_id: e.target.value })}
-        className="px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
+        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
       >
         <option value="">Todos los productos</option>
         {(productos ?? []).map(p => (
@@ -457,7 +459,7 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
         type="date"
         value={filters.fecha_desde}
         onChange={e => onChange({ ...filters, fecha_desde: e.target.value })}
-        className="px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
+        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
         placeholder="Desde"
       />
 
@@ -466,7 +468,7 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
         type="date"
         value={filters.fecha_hasta}
         onChange={e => onChange({ ...filters, fecha_hasta: e.target.value })}
-        className="px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
+        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
         placeholder="Hasta"
       />
     </div>
@@ -629,7 +631,7 @@ function NuevaOportunidadModal({
             onChange={e => setObservaciones(e.target.value)}
             rows={3}
             placeholder="Notas iniciales..."
-            className="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500 resize-none"
+            className="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500"
           />
         </div>
 
@@ -782,11 +784,24 @@ export function CRMPage() {
 
   // Initialize filters from URL params (e.g. when navigated from DirectorioPage)
   useEffect(() => {
-    const entidadId = searchParams.get('entidad_id')
-    if (entidadId) {
-      setFilters(prev => prev.entidad_id === entidadId ? prev : { ...prev, entidad_id: entidadId })
-    }
+    const entidadId = searchParams.get('entidad_id') ?? ''
+    setFilters(prev => prev.entidad_id === entidadId ? prev : { ...prev, entidad_id: entidadId })
   }, [searchParams])
+
+  // Read deep-link filter for chip display (independent of filters state so the chip
+  // disappears immediately when the user clicks "Quitar filtro" without waiting
+  // for the filters state to settle).
+  const filterEntidadIdRaw = searchParams.get('entidad_id')
+  const filterEntidadId = filterEntidadIdRaw ? Number(filterEntidadIdRaw) : null
+
+  // Fetch the entidad name to show in the chip when arriving from a deep link
+  const { data: filterEntidadData } = useQuery({
+    queryKey: ['entidad', filterEntidadId],
+    queryFn: () => getEntidad(filterEntidadId!),
+    enabled: filterEntidadId !== null,
+    staleTime: 5 * 60 * 1000,
+  })
+  const filterEntidadName = filterEntidadData?.data?.nombre
 
   // Input value is local + immediate; filters.search is debounced so the
   // query only refires after the user stops typing.
@@ -1201,8 +1216,18 @@ export function CRMPage() {
     setLineasError(null)
     setLineasSuccess(false)
     try {
+      // DELTA-SYNC: detectar líneas que existían en el backend pero fueron removidas localmente
+      const lineasIds = new Set(lineas.filter(l => l.id != null).map(l => l.id))
+      const deletedIds = detallesData
+        .filter(d => !lineasIds.has(d.id))
+        .map(d => d.id)
+
+      for (const deletedId of deletedIds) {
+        await deleteDetalleOportunidad(deletedId)
+      }
+
       const validLines = lineas.filter(l => l.producto_id)
-      if (validLines.length === 0) {
+      if (validLines.length === 0 && deletedIds.length === 0) {
         setLineasError('Agregá al menos un producto a las líneas.')
         return
       }
@@ -1463,6 +1488,27 @@ export function CRMPage() {
         inputSearch={searchInput}
         onSearchChange={setSearchInput}
       />
+
+      {/* Active filter chip — shown when arriving from a deep link like
+          /crm?entidad_id=X (e.g. user clicked an oportunidad from DirectorioPage) */}
+      {filterEntidadId !== null && (
+        <div className="flex items-center gap-2 px-4 py-2.5 bg-teal-900/20 border border-teal-700/40 rounded-xl">
+          <span className="text-xs font-semibold uppercase tracking-wider text-teal-400">
+            Filtrando por
+          </span>
+          <span className="text-sm text-slate-200 font-medium">
+            {filterEntidadName ?? `Entidad #${filterEntidadId}`}
+          </span>
+          <div className="flex-1" />
+          <Link
+            to="/crm/oportunidad"
+            className="text-sm text-slate-300 hover:text-teal-300 flex items-center gap-1 transition-colors"
+          >
+            <X size={14} />
+            Quitar filtro
+          </Link>
+        </div>
+      )}
 
       {/* Bulk Actions Bar */}
       {selectedOppIds.size > 0 && (
@@ -1928,7 +1974,7 @@ export function CRMPage() {
                     onChange={e => setQuickSegTexto(e.target.value)}
                     placeholder="Notas del seguimiento..."
                     rows={2}
-                    className="w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-slate-200 text-sm focus:outline-none focus:border-teal-500 resize-none"
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-slate-200 text-sm focus:outline-none focus:border-teal-500"
                   />
                   <div className="grid grid-cols-2 gap-2">
                     <input
@@ -2153,7 +2199,9 @@ export function CRMPage() {
           contactoId={seguimientoContacto.id}
           contactoNombre={seguimientoContacto.nombre}
           oportunidadId={selectedOportunidadId ?? undefined}
+          oportunidadCodigo={selectedOpp?.codigo}
           entidadId={selectedOpp?.entidad_id}
+          entidadNombre={selectedOpp?.entidad_nombre}
           onClose={() => {
             setShowSeguimientoModal(false)
             setSeguimientoContacto(null)

@@ -796,7 +796,7 @@ function CreateSeguimientoForm({
           required
           rows={4}
           placeholder="Detalle de la interacción..."
-          className="w-full px-4 py-3 bg-slate-900 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500 resize-none text-sm"
+          className="w-full px-4 py-3 bg-slate-900 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500 text-sm"
         />
       </div>
 
@@ -927,7 +927,7 @@ function EditSeguimientoForm({
           required
           rows={4}
           placeholder="Detalle de la interacción..."
-          className="w-full px-4 py-3 bg-slate-900 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500 resize-none text-sm"
+          className="w-full px-4 py-3 bg-slate-900 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500 text-sm"
         />
       </div>
 
