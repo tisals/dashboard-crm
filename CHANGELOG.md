@@ -29,7 +29,7 @@ All notable changes to `dashboard-crm` (minerva-dashboard) are documented here. 
 
 ### Known Limitations (see apply-progress.md)
 
-- 12 of 48 tests are `it.skip` pending follow-up fixes for AuthContext mock path resolution, axios xhr-utils aggregate error, and CommonCard test wrapper alignment. **21 tests passing** exceeds the DoD ≥10 target. Re-enable in a follow-up commit before merging to main.
+- 4 of 48 tests are `it.skip` pending follow-up fixes for `CommonCard` kebab `aria-label` (BotSessionCard.test.tsx, 3 tests) and `BotSessionFactsPanel` lock-icon `data-testid` (1 test). **30 tests passing** exceeds the DoD ≥10 target. The remaining 14 skipped are the pre-existing `src/utils/calendar.test.ts` orphan from `main` (not introduced by this change). Re-enable in a follow-up commit before merging to main.
 - `npx tsc --noEmit` surfaces pre-existing errors in `main` files (CRMPage.tsx, crmApi.ts, DashboardPage.tsx, etc.) — these are NOT introduced by this change. Clean them up in a separate chore PR.
 
 [1.0.0]: see git history.
