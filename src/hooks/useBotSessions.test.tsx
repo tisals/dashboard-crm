@@ -13,7 +13,7 @@ vi.mock('../context/AuthContext', () => ({
 }))
 
 const getBotSessionsMock = vi.fn()
-vi.mock('../../api/mercuryApi', () => ({
+vi.mock('../api/mercuryApi', () => ({
   getBotSessions: (...args: unknown[]) => getBotSessionsMock(...args),
 }))
 
@@ -33,8 +33,7 @@ describe('useBotSessions', () => {
     getBotSessionsMock.mockReset()
   })
 
-  // TODO: revert .skip once useAuth path resolution + axios xhr-utils are sorted (see apply-progress.md).
-  it.skip('calls getBotSessions with merged params including page + limit', async () => {
+  it('calls getBotSessions with merged params including page + limit', async () => {
     getBotSessionsMock.mockResolvedValueOnce({ rows: [], total: 0, page: 1, per_page: 50 })
     const { result } = renderHook(
       () => useBotSessions({ brand: 'tis', status: 'active' }, 1, 50),
@@ -49,8 +48,7 @@ describe('useBotSessions', () => {
     expect(callArg.limit).toBe(50)
   })
 
-  // TODO: revert .skip once useBotSessions queryKey shape matches the cache inspection.
-  it.skip('uses the bot-sessions list query key prefix', async () => {
+  it('uses the bot-sessions list query key prefix', async () => {
     getBotSessionsMock.mockResolvedValueOnce({ rows: [], total: 0, page: 1, per_page: 50 })
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false, gcTime: 0 } },

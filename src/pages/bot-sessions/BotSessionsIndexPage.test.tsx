@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import type { ReactNode } from 'react'
 
 // Mock useAuth (super_admin sees the toggle + all sessions).
-vi.mock('../../../context/AuthContext', () => ({
+vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({ role: { slug: 'super_admin' }, user: { id: 1 }, isAuthenticated: true }),
 }))
 
@@ -47,16 +47,14 @@ describe('BotSessionsIndexPage integration', () => {
     })
   })
 
-  // TODO: revert .skip once AuthProvider wrapper is added to makeWrapper for the index page.
-  it.skip('renders the empty state when the list resolves empty', async () => {
+  it('renders the empty state when the list resolves empty', async () => {
     getBotSessionsMock.mockResolvedValue({ rows: [], total: 0, page: 1, per_page: 50 })
     render(<BotSessionsIndexPage />, { wrapper: makeWrapper() })
     await waitFor(() => expect(screen.getByTestId('bot-sessions-empty')).toBeInTheDocument())
     expect(screen.getByText(/Sin sesiones para los filtros aplicados/i)).toBeInTheDocument()
   })
 
-  // TODO: revert .skip once AuthProvider wrapper is added to makeWrapper for the index page.
-  it.skip('does NOT issue a new axios call when toggling "Calificadas sin asignar" (R5)', async () => {
+  it('does NOT issue a new axios call when toggling "Calificadas sin asignar" (R5)', async () => {
     const qualifiedWithOpp: Parameters<typeof getBotSessionsMock>[0] extends never ? never : never =
       undefined as never
     void qualifiedWithOpp
@@ -108,8 +106,7 @@ describe('BotSessionsIndexPage integration', () => {
     expect(screen.queryByTestId('bot-session-card-qualified-assigned')).not.toBeInTheDocument()
   })
 
-  // TODO: revert .skip once AuthProvider wrapper is added to makeWrapper for the index page.
-  it.skip('does not render destructive buttons (R8 — no delete/close/reassign/escalate)', async () => {
+  it('does not render destructive buttons (R8 — no delete/close/reassign/escalate)', async () => {
     getBotSessionsMock.mockResolvedValue({
       rows: [
         {

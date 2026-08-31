@@ -13,7 +13,7 @@ describe('BotSessionFactsPanel', () => {
     expect(screen.getByText('Sin facts')).toBeInTheDocument()
   })
 
-  // TODO: revert .skip once CommonCard test wrapper pattern is aligned with the index page.
+  // TODO: BotSessionFactsPanel renders <Lock> from lucide-react but without data-testid; switch test to queryAllByTestId or add the testid to the component.
   it.skip('renders facts as key-value rows and flags sensitive fields', () => {
     render(
       <BotSessionFactsPanel

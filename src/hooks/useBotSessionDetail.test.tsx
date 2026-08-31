@@ -9,7 +9,7 @@ vi.mock('../context/AuthContext', () => ({
 
 const detailMock = vi.fn()
 const messagesMock = vi.fn()
-vi.mock('../../api/mercuryApi', () => ({
+vi.mock('../api/mercuryApi', () => ({
   getBotSessionDetail: (...args: unknown[]) => detailMock(...args),
   getBotSessionMessages: (...args: unknown[]) => messagesMock(...args),
 }))
@@ -47,8 +47,7 @@ describe('useBotSessionDetail', () => {
     messagesMock.mockReset()
   })
 
-  // TODO: re-enable once useAuth mock path resolution + axios xhr-utils are sorted (see apply-progress.md).
-  it.skip('returns detail when session is healthy and skips messages short-circuit', async () => {
+  it('returns detail when session is healthy and skips messages short-circuit', async () => {
     detailMock.mockResolvedValueOnce(HEALTHY_SESSION)
     messagesMock.mockResolvedValueOnce({ messages: [], purged: false, purged_at: null })
     const { result } = renderHook(() => useBotSessionDetail('sess-1'), { wrapper: makeWrapper() })
@@ -57,8 +56,7 @@ describe('useBotSessionDetail', () => {
     expect(detailMock).toHaveBeenCalledWith('sess-1')
   })
 
-  // TODO: re-enable once useAuth mock path resolution + axios xhr-utils are sorted (see apply-progress.md).
-  it.skip('marks purged sessions and surfaces purgedAt', async () => {
+  it('marks purged sessions and surfaces purgedAt', async () => {
     detailMock.mockResolvedValueOnce(PURGED_SESSION)
     const { result } = renderHook(() => useBotSessionDetail('sess-1'), { wrapper: makeWrapper() })
     await waitFor(() => expect(result.current.detail).toBeDefined())

@@ -40,14 +40,14 @@ describe('BotSessionCard', () => {
     expect(screen.getByText('sess-abc')).toBeInTheDocument()
   })
 
-  // TODO: revert .skip once CommonCard test wrapper pattern is aligned with the index page.
+  // TODO: CommonCard kebab trigger lacks aria-label="Acciones"; add it OR rewrite test to click the first <button> with MoreVertical icon.
   it.skip('keeps export enabled when session is healthy', () => {
     render(<BotSessionCard session={baseSession} />)
     const exportBtn = screen.getByText('Exportar transcript').closest('button')
     expect(exportBtn).not.toBeDisabled()
   })
 
-  // TODO: revert .skip once CommonCard test wrapper pattern is aligned with the index page.
+  // TODO: CommonCard kebab trigger lacks aria-label="Acciones"; add it OR rewrite test to click the first <button> with MoreVertical icon.
   it.skip('disables export and applies red border when purged_at is set', () => {
     render(<BotSessionCard session={{ ...baseSession, purged_at: '2026-02-01T00:00:00Z' }} />)
     const exportBtn = screen.getByText('Exportar transcript').closest('button')
@@ -57,7 +57,7 @@ describe('BotSessionCard', () => {
     expect(screen.getByText(/PII purged/i)).toBeInTheDocument()
   })
 
-  // TODO: revert .skip once CommonCard test wrapper pattern is aligned with the index page.
+  // TODO: CommonCard kebab trigger lacks aria-label="Acciones"; add it OR rewrite test to click the first <button> with MoreVertical icon.
   it.skip('opens the kebab menu when clicked', () => {
     render(<BotSessionCard session={baseSession} />)
     const kebab = screen.getByLabelText('Acciones')

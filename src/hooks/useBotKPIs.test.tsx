@@ -8,7 +8,7 @@ vi.mock('../context/AuthContext', () => ({
 }))
 
 const getBotKPIsMock = vi.fn()
-vi.mock('../../api/mercuryApi', () => ({
+vi.mock('../api/mercuryApi', () => ({
   getBotKPIs: (...args: unknown[]) => getBotKPIsMock(...args),
 }))
 
@@ -28,8 +28,7 @@ describe('useBotKPIs', () => {
     getBotKPIsMock.mockReset()
   })
 
-  // TODO: revert .skip once AggregateError from axios xhr-utils is resolved in test-setup.
-  it.skip('calls getBotKPIs with brand/from/to', async () => {
+  it('calls getBotKPIs with brand/from/to', async () => {
     getBotKPIsMock.mockResolvedValueOnce({
       conversion_form_to_qualified_pct: 12.4,
       median_time_to_qualify_min: 3.1,
@@ -48,8 +47,7 @@ describe('useBotKPIs', () => {
     expect(arg.to).toBe('2026-12-31')
   })
 
-  // TODO: revert .skip once AggregateError from axios xhr-utils is resolved in test-setup.
-  it.skip('returns the four locked KPI fields', async () => {
+  it('returns the four locked KPI fields', async () => {
     getBotKPIsMock.mockResolvedValueOnce({
       conversion_form_to_qualified_pct: 12.4,
       median_time_to_qualify_min: 3.1,
