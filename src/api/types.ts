@@ -592,4 +592,61 @@ export interface Pipeline {
   updated_at: string
 }
 
+// ── Mercury iter 4 — Bot Sessions ────────────────
+
+export type BotSessionBrand = 'tis' | 'safe-health' | 'alejandro'
+export type BotSessionStatus = 'active' | 'qualified' | 'closed' | 'escalated' | 'abandoned'
+export type BotSessionSource = 'bot' | 'human'
+
+export interface BotSession {
+  session_key: string
+  brand: BotSessionBrand
+  tenant_id: string
+  status: BotSessionStatus
+  source: BotSessionSource
+  started_at: string
+  last_message_at: string
+  purged_at: string | null
+  oportunidad_id: number | null
+  comercial_asignado_id: number | null
+  message_count: number
+  facts?: Record<string, unknown>
+}
+
+export interface BotSessionKPIs {
+  conversion_form_to_qualified_pct: number | null
+  median_time_to_qualify_min: number | null
+  offer_acceptance_pct: number | null
+  escalation_rate_pct: number | null
+}
+
+export interface BotFact {
+  key: string
+  label: string
+  value: string
+}
+
+export interface BotSessionMessage {
+  role: 'user' | 'assistant' | 'system'
+  content: string
+  created_at: string
+}
+
+export interface BotSessionDetailResponse {
+  session: BotSession
+}
+
+export interface BotSessionMessagesResponse {
+  messages: BotSessionMessage[]
+  purged: boolean
+  purged_at: string | null
+}
+
+export interface BotSessionsListResponse {
+  data: BotSession[]
+  total: number
+  page: number
+  per_page: number
+}
+
 
