@@ -1,8 +1,10 @@
 import { useState, useCallback } from 'react'
 import { Outlet, NavLink, useLocation } from 'react-router-dom'
-import { LayoutList, GitBranch, LayoutDashboard, TrendingUp, Kanban, Plus } from 'lucide-react'
+import { LayoutList, GitBranch, LayoutDashboard, TrendingUp, Kanban, Plus, Bot } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { getPipelines } from '../api/crmApi'
+import { MODULES } from '../config/roles'
+import { useAuth } from '../context/AuthContext'
 
 export type CRMLayoutContext = {
   selectedPipelineId: string
@@ -17,6 +19,8 @@ export type CRMLayoutContext = {
 export function CRMLayout() {
   const location = useLocation()
   const isOportunidades = location.pathname === '/crm/oportunidad'
+  const { canAccessModule } = useAuth()
+  const canSeeBotSessions = canAccessModule(MODULES.BOT_SESSIONS)
 
   const [selectedPipelineId, setSelectedPipelineId] = useState<string>('')
   const [view, setView] = useState<'kanban' | 'list'>('kanban')
@@ -137,6 +141,23 @@ export function CRMLayout() {
           <GitBranch size={16} />
           <span>Pipelines</span>
         </NavLink>
+
+        {/* Bot Sessions tab — gated by MODULES.BOT_SESSIONS (Q3 + spec R4) */}
+        {canSeeBotSessions && (
+          <NavLink
+            to="/crm/bot-sessions"
+            className={({ isActive }) =>
+              `flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                isActive
+                  ? 'bg-teal-700 text-teal-200'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
+              }`
+            }
+          >
+            <Bot size={16} />
+            <span>Bot Sessions</span>
+          </NavLink>
+        )}
       </nav>
 
       {/* Contenido anidado con contexto */}

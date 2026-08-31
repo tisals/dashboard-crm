@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ThemeProvider } from './context/ThemeContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
@@ -14,6 +14,9 @@ import { DirectorioPage } from './pages/DirectorioPage'
 import { CRMPage } from './pages/CRMPage'
 import { CRMLayout } from './pages/CRMLayout'
 import { PipelineAdmin } from './pages/PipelineAdmin'
+import { MODULES } from './config/roles'
+import { BotSessionsIndexPage } from './pages/bot-sessions/BotSessionsIndexPage'
+import { BotSessionDetailPage } from './pages/bot-sessions/BotSessionDetailPage'
 import { OperacionesPage, FinanzasPage, TalentosPage } from './pages/ModulosPages'
 import { SeguridadDashboardPage } from './pages/SeguridadDashboardPage'
 import { MarcasPage } from './pages/MarcasPage'
@@ -111,6 +114,10 @@ function ProtectedLayout() {
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="pipelines" element={<PipelineAdmin />} />
               <Route path="oportunidad" element={<CRMPage />} />
+              <Route path="bot-sessions" element={<BotSessionsGuard />}>
+                <Route index element={<BotSessionsIndexPage />} />
+                <Route path=":key" element={<BotSessionDetailPage />} />
+              </Route>
             </Route>
             <Route path="/operaciones" element={<OperacionesPage />} />
             <Route path="/finanzas" element={<FinanzasPage />} />
@@ -136,6 +143,18 @@ function ProtectedLayout() {
       </div>
     </div>
   )
+}
+
+/**
+ * Guards /crm/bot-sessions/* routes — redirects users without `MODULES.BOT_SESSIONS`
+ * back to /crm. Server-side enforcement (H-7) still applies once the request reaches Mercury.
+ */
+function BotSessionsGuard() {
+  const { canAccessModule } = useAuth()
+  if (!canAccessModule(MODULES.BOT_SESSIONS)) {
+    return <Navigate to="/crm" replace />
+  }
+  return <Outlet />
 }
 
 export default App
