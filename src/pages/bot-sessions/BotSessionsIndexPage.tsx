@@ -1,18 +1,18 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
-import { useBotSessions } from '../hooks/useBotSessions'
-import { useBotKPIs } from '../hooks/useBotKPIs'
-import { useBackendHealth } from '../hooks/useBackendHealth'
-import { BotSessionCard } from '../components/BotSessionCard'
+import { useAuth } from '../../context/AuthContext'
+import { useBotSessions } from '../../hooks/useBotSessions'
+import { useBotKPIs } from '../../hooks/useBotKPIs'
+import { useBackendHealth } from '../../hooks/useBackendHealth'
+import { BotSessionCard } from '../../components/BotSessionCard'
 import {
   BotSessionFilters,
   EMPTY_FILTERS,
   type BotSessionFiltersValue,
-} from '../components/BotSessionFilters'
-import { BotKPIsPlaceholder } from '../components/BotKPIsPlaceholder'
-import { ServiceUnavailable } from '../components/ServiceUnavailable'
-import type { BotSession, BotSessionStatus } from '../api/types'
+} from '../../components/BotSessionFilters'
+import { BotKPIs } from '../../components/BotKPIs'
+import { ServiceUnavailable } from '../../components/ServiceUnavailable'
+import type { BotSession, BotSessionStatus } from '../../api/types'
 
 /**
  * Bot Sessions Index (spec R1, R5, R7).
@@ -67,11 +67,11 @@ export default function BotSessionsIndexPage() {
 
   return (
     <div className="space-y-4" data-testid="bot-sessions-index">
-      {kpis ? <BotKPIsPlaceholder /> : null}
+      <BotKPIs data={kpis} />
 
       <BotSessionFilters
         value={filters}
-        onChange={(next) => {
+        onChange={(next: BotSessionFiltersValue) => {
           setFilters(next)
           setPage(1)
         }}
