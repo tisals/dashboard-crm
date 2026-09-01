@@ -1,0 +1,40 @@
+# Local development stack for dashboard-crm.
+#
+# Usage:
+#   1. cp .env.dev.example .env.dev  (and adjust URLs if needed)
+#   2. docker compose -f docker-compose.dev.yml up --build
+#   3. Open http://localhost:5174/crm/bot-sessions in your browser
+#      (or any other route; auth is mocked unless you wire a real one)
+#
+# Notes:
+#   - The vite dev server runs in container with HMR; edits in src/
+#     hot-reload. The node_modules volume keeps deps inside the container.
+#   - The container does NOT run crm-laravel or Mercury; those must be
+#     running separately (locally or via their own stacks). If they are
+#     down the page shows graceful empty / loading / service-unavailable
+#     states — it does NOT crash.
+#   - For the bot-sessions section to render real data, Mercury iter 4
+#     must be running at $VITE_MERCURY_API_BASE_URL with the 4 endpoints
+#     live at /api/v1/agents/sessions* and /api/v1/agents/kpis.
+
+services:
+  dashboard-crm:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+    container_name: dashboard-crm-dev
+    ports:
+      - "5174:5174"
+    volumes:
+      - .:/app
+      - /app/node_modules
+      # Vite reads .env (not process.env) — mount the local .env.dev as .env
+      # inside the container so VITE_API_BASE_URL + VITE_MERCURY_API_BASE_URL
+      # are picked up at dev-start time.
+      - ./.env.dev:/app/.env:ro
+    environment:
+      - NODE_ENV=development
+      - CHOKIDAR_USEPOLLING=true
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+    restart: unless-stopped
