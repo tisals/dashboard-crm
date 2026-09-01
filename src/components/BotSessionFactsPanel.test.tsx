@@ -13,8 +13,7 @@ describe('BotSessionFactsPanel', () => {
     expect(screen.getByText('Sin facts')).toBeInTheDocument()
   })
 
-  // TODO: BotSessionFactsPanel renders <Lock> from lucide-react but without data-testid; switch test to queryAllByTestId or add the testid to the component.
-  it.skip('renders facts as key-value rows and flags sensitive fields', () => {
+  it('renders facts as key-value rows and flags sensitive fields', () => {
     render(
       <BotSessionFactsPanel
         facts={{ email: 'a@b.com', company: 'TIS', phone: '+57 300 000' }}
