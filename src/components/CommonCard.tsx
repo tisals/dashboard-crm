@@ -137,6 +137,7 @@ export function CommonCard({
           <div className="relative flex-shrink-0" ref={menuRef}>
             <button
               onClick={(e) => { e.stopPropagation(); setMenuOpen(v => !v) }}
+              aria-label="Acciones"
               className="p-1.5 rounded-lg hover:bg-slate-700 text-slate-400 hover:text-slate-200 transition-colors"
             >
               <MoreVertical size={16} />

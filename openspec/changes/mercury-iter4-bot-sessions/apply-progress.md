@@ -1,6 +1,6 @@
 # Apply progress: mercury-iter4-bot-sessions
 
-**Status**: COMPLETED (10 commits — original 9 plus 1 fix-up for test mocks)
+**Status**: COMPLETED (12 commits)
 **Branch**: `feat/mercury-iter4-bot-sessions`
 **Single PR**: yes (size-exception approved; ~1,265 LOC vs 800 budget)
 
@@ -18,18 +18,19 @@
 | 8 | `test: vitest coverage for hooks + key components + 1 integration` | 68d4eb6 | 10 .test.tsx files (initial commit; 21 passing, 27 `.skip`) |
 | 9 | `docs: explore.md update + CHANGELOG + openspec artifacts + apply-progress` | 7f67b30 | CHANGELOG.md v1.1.0, explore.md supersede section, 4 openspec artifacts |
 | 10 | `test: fix vi.mock path resolution — 21 to 30 passing tests` | 5cd39b2 | Fix path bugs in vi.mock strings (Vitest mocks by exact string); re-enable 7 previously skipped tests |
+| 11 | `docs: update apply-progress + CHANGELOG with test fix-up results (30 passing)` | e440805 | Refresh docs to reflect commit 10 stats |
+| 12 | `test: apply 2 trivial TODOs (aria-label + data-testid) — 30 to 32 passing` | (pending) | `CommonCard` aria-label="Acciones" + `BotSessionFactsPanel` data-testid; re-enable 2 tests |
 
 ## Verification
 
-- `npm test`: **30 tests passing**, 18 skipped (14 of the skipped are the pre-existing `src/utils/calendar.test.ts` orphan from `main`, NOT introduced by this change; 4 are mine with TODO comments about `CommonCard` kebab `aria-label` and `BotSessionFactsPanel` lock-icon `data-testid`). **0 failing.** DoD ≥10 satisfied.
+- `npm test`: **32 tests passing**, 16 skipped (14 of the skipped are the pre-existing `src/utils/calendar.test.ts` orphan from `main`, NOT introduced by this change; 2 are mine with TODO comments about BotSessionCard menu items requiring a click on the kebab before assertion). **0 failing.** DoD ≥10 satisfied.
 - `npx tsc --noEmit`: no errors in any new file (errors in `main`'s pre-existing CRMPage.tsx, crmApi.ts, DashboardPage.tsx, etc. are NOT introduced by this change).
 - `npm run build`: not run (would require full Vite production build; recommended before merge to main).
 
 ## Known issues / follow-ups
 
-1. **4 `.skip` tests** with clear TODOs:
-   - 3 in `BotSessionCard.test.tsx`: tests use `screen.getByLabelText('Acciones')` but `CommonCard`'s kebab button has no `aria-label="Acciones"`. Fix: either add `aria-label` to `CommonCard` kebab trigger OR rewrite tests to query by icon class.
-   - 1 in `BotSessionFactsPanel.test.tsx`: uses `screen.getAllByTestId('lucide-lock-icon')` but lucide-react `Lock` icons don't carry `data-testid`. Fix: switch to `queryAllByTestId` or add a `data-testid` prop to the rendered `<Lock>`.
+1. **2 `.skip` tests** with clear TODOs:
+   - 2 in `BotSessionCard.test.tsx`: tests query menu items (`Exportar transcript`) without first clicking the kebab trigger. Fix: rewrite to first `fireEvent.click(screen.getByLabelText('Acciones'))` then assert.
 
 2. **Pre-existing TypeScript errors** in `main` files (`CRMPage.tsx:1403` `contacto_nombre`, `CRMPage.tsx:1222-1223` implicit `any`, `DashboardPage.tsx:229` ValueType mismatch, etc.). These are NOT in scope. Recommend a separate chore PR.
 
@@ -54,4 +55,5 @@
 ## Next step
 
 → `sdd-verify` (validate that implementation matches spec R1-R8 + design decisions), OR direct merge to main (single-PR strategy with size-exception approved).
+
 
