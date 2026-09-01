@@ -1,5 +1,5 @@
 import { Copy, FileDown } from 'lucide-react'
-import type { BotSession, BotSessionStatus } from '../api/types'
+import type { BotSession } from '../api/types'
 import { showToast } from './Toast'
 import { CommonCard, type TagItem, type CommonCardBorderColor } from './CommonCard'
 
@@ -9,25 +9,31 @@ interface BotSessionCardProps {
 }
 
 /**
- * Status → left-border color map (spec R6).
- *  active     → teal
- *  qualified  → emerald
- *  closed     → slate
- *  escalated  → amber
- *  abandoned  → red
+ * Status → left-border color map (spec R6, updated for ITER-4 status enum).
+ *  running         → teal    (active, in progress)
+ *  qualified       → emerald (handed off to sales)
+ *  offer_sent      → blue    (offer dispatched, awaiting response)
+ *  offer_accepted  → emerald (deal closed)
+ *  handoff         → amber   (waiting for human handoff)
+ *  escalated       → amber   (escalated by bot / human)
+ *  abandoned       → red     (closed without progress)
  */
-const STATUS_BORDER: Record<BotSessionStatus, CommonCardBorderColor> = {
-  active: 'teal',
+const STATUS_BORDER: Record<BotSession['status'], CommonCardBorderColor> = {
+  running: 'teal',
   qualified: 'emerald',
-  closed: 'slate',
+  offer_sent: 'blue',
+  offer_accepted: 'emerald',
+  handoff: 'amber',
   escalated: 'amber',
   abandoned: 'red',
 }
 
-const STATUS_LABEL: Record<BotSessionStatus, string> = {
-  active: 'Activa',
+const STATUS_LABEL: Record<BotSession['status'], string> = {
+  running: 'En curso',
   qualified: 'Calificada',
-  closed: 'Cerrada',
+  offer_sent: 'Oferta enviada',
+  offer_accepted: 'Oferta aceptada',
+  handoff: 'Handoff comercial',
   escalated: 'Escalada',
   abandoned: 'Abandonada',
 }
@@ -35,6 +41,18 @@ const STATUS_LABEL: Record<BotSessionStatus, string> = {
 const INFO_ICON = (
   <span className="inline-block h-2 w-2 rounded-full bg-slate-500 flex-shrink-0" aria-hidden />
 )
+
+function formatTokens(n: number | undefined): string {
+  if (n === undefined || n === null) return '—'
+  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`
+  return String(n)
+}
+
+function formatUsd(n: number | undefined): string {
+  if (n === undefined || n === null) return '—'
+  if (n < 0.01) return `$${n.toFixed(4)}`
+  return `$${n.toFixed(2)}`
+}
 
 /**
  * CommonCard wrapper for bot sessions (spec R6).
@@ -51,8 +69,11 @@ export function BotSessionCard({ session, onClick }: BotSessionCardProps) {
   const tags: TagItem[] = [
     { label: STATUS_LABEL[session.status], variant: statusBorder },
     { label: session.source === 'bot' ? 'Bot' : 'Humano', variant: 'slate' },
-    { label: session.brand, variant: 'blue' },
+    ...(session.brand ? [{ label: session.brand, variant: 'blue' as const }] : []),
   ]
+
+  const startedAt = session.started_at ?? session.first_message_at
+  const messageCount = Array.isArray(session.messages) ? session.messages.length : undefined
 
   function copySessionKey() {
     try {
@@ -66,7 +87,25 @@ export function BotSessionCard({ session, onClick }: BotSessionCardProps) {
   function exportTranscript() {
     if (isPurged) return
     const blob = new Blob(
-      [JSON.stringify({ session_key: session.session_key, facts: session.facts ?? {} }, null, 2)],
+      [JSON.stringify(
+        {
+          session_key: session.session_key,
+          brand: session.brand,
+          tenant_id: session.tenant_id,
+          status: session.status,
+          source: session.source,
+          started_at: session.started_at,
+          ended_at: session.ended_at,
+          duration_seconds: session.duration_seconds,
+          total_tokens: session.total_tokens,
+          cost_usd: session.cost_usd,
+          messages: session.messages ?? [],
+          tool_calls: session.tool_calls ?? [],
+          decisions: session.decisions ?? [],
+        },
+        null,
+        2,
+      )],
       { type: 'application/json' },
     )
     const url = URL.createObjectURL(blob)
@@ -98,14 +137,19 @@ export function BotSessionCard({ session, onClick }: BotSessionCardProps) {
     <div data-testid={`bot-session-card-${session.session_key}`}>
       <CommonCard
         title={session.session_key}
-        subtitle={`${session.brand} · ${session.tenant_id}`}
-        info1={{
-          icon: INFO_ICON,
-          text: `Inicio: ${new Date(session.started_at).toLocaleString()}`,
-        }}
+        subtitle={
+          session.brand
+            ? `${session.brand}${session.tenant_id ? ` · ${session.tenant_id}` : ''}`
+            : session.tenant_id ?? ''
+        }
+        info1={
+          startedAt
+            ? { icon: INFO_ICON, text: `Inicio: ${new Date(startedAt).toLocaleString()}` }
+            : undefined
+        }
         info2={{
           icon: INFO_ICON,
-          text: `Mensajes: ${session.message_count}`,
+          text: `${formatTokens(session.total_tokens)} tokens${messageCount !== undefined ? ` · ${messageCount} msg` : ''}${session.cost_usd !== undefined ? ` · ${formatUsd(session.cost_usd)}` : ''}`,
         }}
         tags={tags}
         borderVariant={effectiveBorder}

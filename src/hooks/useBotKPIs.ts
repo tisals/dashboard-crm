@@ -7,9 +7,9 @@ import { useAuth } from '../context/AuthContext'
 export const BOT_SESSIONS_KPIS_KEY = 'bot-sessions-kpis' as const
 
 export interface BotKPIFilters {
+  /** Time window applied server-side; defaults to '30d' if omitted. */
+  window?: '7d' | '14d' | '30d' | '90d'
   brand?: string
-  from?: string
-  to?: string
 }
 
 /**
@@ -19,6 +19,7 @@ export interface BotKPIFilters {
  *  - offer_acceptance_pct
  *  - escalation_rate_pct
  *
+ * Reads from `GET /api/v1/agents/kpis` (CQRS read-side, crm-laravel proxy).
  * Polls every 60s. `null` values are returned as-is and rendered as "—" in the UI.
  */
 export function useBotKPIs(filters: BotKPIFilters = {}) {

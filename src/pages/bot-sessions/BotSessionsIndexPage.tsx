@@ -22,33 +22,33 @@ import type { BotSession, BotSessionStatus } from '../../api/types'
  *   (react-query `keepPreviousData`).
  * - "Calificadas sin asignar" toggle: client-side filter on cached list (R5).
  * - Comercial empty state: "No tenés sesiones asignadas todavía".
+ * - CQRS read-side: backend is crm-laravel (Mercury snapshot proxy).
  */
 export default function BotSessionsIndexPage() {
   const navigate = useNavigate()
   const { role } = useAuth()
   const { state: healthState, refresh: refreshHealth } = useBackendHealth()
   const [filters, setFilters] = useState<BotSessionFiltersValue>(EMPTY_FILTERS)
-  const [page, setPage] = useState(1)
-  const perPage = 50
+  const [offset, setOffset] = useState(0)
+  const limit = 50
 
-  const apiFilters = useMemo(() => {
-    const f: Parameters<typeof useBotSessions>[0] = {
-      page,
-      limit: perPage,
-    }
-    if (filters.brand.length > 0) f.brand = filters.brand.join(',')
-    if (filters.status.length > 0) f.status = filters.status.join(',')
-    if (filters.source) f.source = filters.source
-    if (filters.from) f.from = filters.from
-    if (filters.to) f.to = filters.to
-    return f
-  }, [filters, page])
+  const apiFilters = useMemo(
+    () => ({
+      limit,
+      offset,
+      ...(filters.brand.length > 0 ? { brand: filters.brand.join(',') } : {}),
+      ...(filters.status.length > 0 ? { status: filters.status.join(',') as BotSessionStatus } : {}),
+      ...(filters.source ? { source: filters.source } : {}),
+      ...(filters.from ? { from: filters.from } : {}),
+      ...(filters.to ? { to: filters.to } : {}),
+    }),
+    [filters, limit, offset],
+  )
 
-  const { data, isLoading, isError, error } = useBotSessions(apiFilters, page, perPage)
+  const { data, isLoading, isError, error } = useBotSessions(apiFilters)
   const { data: kpis } = useBotKPIs({
     brand: filters.brand[0],
-    from: filters.from || undefined,
-    to: filters.to || undefined,
+    window: '30d',
   })
 
   const slug = role?.slug
@@ -61,7 +61,7 @@ export default function BotSessionsIndexPage() {
     return rows.filter(
       (r) =>
         r.status === ('qualified' as BotSessionStatus) &&
-        (r.oportunidad_id === null || r.comercial_asignado_id === null),
+        r.oportunidad_id === null,
     )
   }, [data, filters.unassignedOnly])
 
@@ -73,11 +73,11 @@ export default function BotSessionsIndexPage() {
         value={filters}
         onChange={(next: BotSessionFiltersValue) => {
           setFilters(next)
-          setPage(1)
+          setOffset(0)
         }}
         onClear={() => {
           setFilters(EMPTY_FILTERS)
-          setPage(1)
+          setOffset(0)
         }}
       />
 
@@ -105,7 +105,7 @@ export default function BotSessionsIndexPage() {
             <BotSessionCard
               key={s.session_key}
               session={s}
-              onClick={() => navigate(`/crm/bot-sessions/${encodeURIComponent(s.session_key)}`)}
+              onClick={() => navigate(`/bot-sessions/${encodeURIComponent(s.session_key)}`)}
             />
           ))}
         </div>
@@ -116,7 +116,7 @@ export default function BotSessionsIndexPage() {
           className="bg-amber-950/30 border border-amber-900/50 text-amber-200 text-sm rounded-xl p-3"
           role="status"
         >
-          Mercury no disponible — mostrando datos en caché.
+          Read-side no disponible — mostrando datos en caché.
           <span className="text-amber-300/70 ml-2">{(error as Error | undefined)?.message}</span>
         </div>
       ) : null}

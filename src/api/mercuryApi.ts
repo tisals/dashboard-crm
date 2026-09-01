@@ -5,31 +5,32 @@ import type {
   BotSessionDetailResponse,
   BotSessionMessagesResponse,
   BotSessionsListResponse,
+  BotSessionsFilter,
+  BotSessionUpsertResponse,
 } from './types'
 
 /**
- * Bot-sessions read-side gateway — Phase 6 of iter 4.
+ * Bot-sessions read-side gateway — Phase 6 of iter 4, CQRS realization.
  *
- * NOTE: CQRS pivot 2026-09-01 — the read-side queries previously went to
- * Mercurio at :8000 (gateway). They now consume the read-side snapshot
- * in crm-laravel (Minerva) at :8001 via the new endpoints under
- * `/api/v1/bot-sessions/*`. Mercurio still owns the write-side
- * (setter bot save_fact etc.) but is no longer the read-side for the
- * dashboard. See OQ-6 CQRS pattern in
- * `Mercury/docs/design/ADD-PLATFORM-001-ITER-4-multi-agent-saas.md`.
+ * Read-side (this file): every GET goes through the crm-laravel (Minerva)
+ * proxy that fronts Mercurio's `mercurio_personas_snapshot` table. Path
+ * prefix: `/api/v1/agents/*`. Tenant isolation is enforced server-side via
+ * the JWT `tenant_id` claim (H-7); the dashboard NEVER passes `tenant_id`
+ * from the client.
  *
- * Mirrors `crmApi.ts:42-73` — same Bearer-from-localStorage pattern, same
- * 401 → clear+redirect behavior. Tenant scoping is server-enforced via JWT;
- * the dashboard NEVER sends `tenant_id` from the client.
+ * Write-side (handled by Mercurio's setter bot, not the dashboard): POST
+ * `/api/v1/agents/sessions` and PATCH `/api/v1/agents/sessions/{session_key}`
+ * are listed here for parity / future use but the dashboard does not yet
+ * call them.
  *
- * BASE URL: hardcoded for the live dev container (`minerva-dashboard` was
- * built earlier with a stale `.env` pointing at the now-removed Mercury
- * write-side port :8002; the read-side lives in crm-laravel :8001).
+ * Mirrors `crmApi.ts:42-73` — Bearer-from-localStorage + 401 → clear +
+ * redirect. Token comes from crm-laravel's `/auth/login`.
  *
- * To override in a future build pointing elsewhere:
- *   - Re-introduce `import.meta.env.VITE_MERCURY_API_BASE_URL` below
- *   - Update `.env` / `.env.dev`
- *   - Rebuild the container (Vite bakes at build time)
+ * BASE URL: hardcoded to crm-laravel (Minerva) host port 8001 in this dev
+ * environment. Mercurio still owns the write-side elsewhere (host :8000).
+ *
+ * To override in a future build: re-introduce `import.meta.env` below and
+ * update `.env` / `.env.dev`. Vite bakes env vars at build time.
  */
 
 const BOT_SESSIONS_API_BASE_URL = 'http://localhost:8001/api/v1'
@@ -67,81 +68,108 @@ mercuryApi.interceptors.response.use(
   },
 )
 
-// ── Endpoints (locked contract per spec R1-R3) ────────────
+// ── Query helpers ──────────────────────────────────
 
-export interface BotSessionsFilter {
-  brand?: string
-  status?: string
-  source?: 'bot' | 'human'
-  from?: string
-  to?: string
-  limit?: number
-  offset?: number
-  page?: number
+/** Strip undefined/null/'' values before sending to the server. */
+function cleanParams(input: object): Record<string, string | number> {
+  const out: Record<string, string | number> = {}
+  for (const [k, v] of Object.entries(input as Record<string, unknown>)) {
+    if (v === undefined || v === null || v === '') continue
+    if (typeof v === 'string' || typeof v === 'number') out[k] = v
+  }
+  return out
 }
 
+// ── Endpoints (locked contract, CQRS read-side) ───
+
+/**
+ * GET /api/v1/agents/sessions — paginated list with filters.
+ * Backend returns `{ success, data: BotSession[], pagination: {total, limit, offset} }`.
+ */
 export async function getBotSessions(
   filters: BotSessionsFilter = {},
-): Promise<{ rows: BotSession[]; total: number; page: number; per_page: number }> {
-  const { data } = await mercuryApi.get<BotSessionsListResponse>('/bot-sessions/sessions', {
-    params: filters,
+): Promise<{ rows: BotSession[]; total: number; limit: number; offset: number }> {
+  const { data } = await mercuryApi.get<BotSessionsListResponse>('/agents/sessions', {
+    params: cleanParams(filters),
   })
   return {
     rows: data.data,
-    total: data.total,
-    page: data.page,
-    per_page: data.per_page,
+    total: data.pagination.total,
+    limit: data.pagination.limit,
+    offset: data.pagination.offset,
   }
 }
 
+/**
+ * GET /api/v1/agents/sessions/{session_key} — single session in full
+ * (includes messages, tool_calls, decisions, generated_assets, tokens, cost).
+ */
 export async function getBotSessionDetail(sessionKey: string): Promise<BotSession> {
   const { data } = await mercuryApi.get<BotSessionDetailResponse>(
-    `/bot-sessions/sessions/${encodeURIComponent(sessionKey)}`,
+    `/agents/sessions/${encodeURIComponent(sessionKey)}`,
   )
-  return data.session
-}
-
-export async function getBotSessionMessages(
-  sessionKey: string,
-): Promise<BotSessionMessagesResponse> {
-  const { data } = await mercuryApi.get<BotSessionMessagesResponse>(
-    `/bot-sessions/sessions/${encodeURIComponent(sessionKey)}/messages`,
-  )
-  return data
-}
-
-export async function getBotKPIs(
-  filters: Omit<BotSessionsFilter, 'page' | 'offset' | 'limit' | 'status' | 'source'> = {},
-): Promise<BotSessionKPIs> {
-  const { data } = await mercuryApi.get<{ data: BotSessionKPIs }>('/bot-sessions/kpis', {
-    params: filters,
-  })
   return data.data
 }
 
 /**
- * Health probe — separate axios instance so the global 401 interceptor does not
- * fire while we are just checking service availability (mirrors design §Health-probe).
- *
- * Returns 'ok' on 200 + valid envelope, 'unauth' on 401, 'down' otherwise.
+ * GET /api/v1/agents/sessions/{session_key}/messages — flat envelope shape.
+ * Returns `{ messages, purged, purged_at? }`. When `purged === true` the
+ * messages array is empty (60-day cron). Caller must handle gracefully.
  */
-const mercuryHealthApi = axios.create({
-  baseURL: BOT_SESSIONS_API_BASE_URL,
-  timeout: 3000,
-  headers: { Accept: 'application/json' },
-})
+export async function getBotSessionMessages(
+  sessionKey: string,
+): Promise<BotSessionMessagesResponse> {
+  const { data } = await mercuryApi.get<BotSessionMessagesResponse>(
+    `/agents/sessions/${encodeURIComponent(sessionKey)}/messages`,
+  )
+  return data
+}
 
-export type MercuryHealthState = 'ok' | 'unauth' | 'down'
+/**
+ * GET /api/v1/agents/kpis — aggregate KPIs over a window. The dashboard
+ * currently reads these with `window=30d` (per profile / site default).
+ */
+export async function getBotKPIs(
+  filters: { window?: '7d' | '14d' | '30d' | '90d'; brand?: string } = {},
+): Promise<BotSessionKPIs> {
+  const { data } = await mercuryApi.get<BotSessionKPIs>('/agents/kpis', {
+    params: cleanParams(filters),
+  })
+  return data
+}
 
-export async function checkMercuryHealth(): Promise<MercuryHealthState> {
-  try {
-    const { data } = await mercuryHealthApi.get('/bot-sessions/health', { timeout: 3000 })
-    return data?.success === true ? 'ok' : 'unauth'
-  } catch (e: unknown) {
-    const status = (e as { response?: { status?: number } })?.response?.status
-    if (status === 401) return 'unauth'
-    return 'down'
-  }
+/**
+ * POST /api/v1/agents/sessions — write-side (Mercurio setter bot, NOT the
+ * dashboard yet). Listed for API parity; see `crm-laravel-iter4-persona`
+ * for who creates sessions today.
+ */
+export async function createBotSession(payload: {
+  session_key: string
+  channel?: string
+  brand?: string
+  source?: 'bot' | 'human'
+  profile?: string
+}): Promise<BotSessionUpsertResponse> {
+  const { data } = await mercuryApi.post<BotSessionUpsertResponse>(
+    '/agents/sessions',
+    payload,
+  )
+  return data
+}
+
+/**
+ * PATCH /api/v1/agents/sessions/{session_key} — write-side. Used by the
+ * setter bot `save_fact` skill on Mercury; not by the dashboard.
+ */
+export async function updateBotSession(
+  sessionKey: string,
+  payload: Partial<BotSession>,
+): Promise<BotSessionUpsertResponse> {
+  const { data } = await mercuryApi.patch<BotSessionUpsertResponse>(
+    `/agents/sessions/${encodeURIComponent(sessionKey)}`,
+    payload,
+  )
+  return data
 }
 
 export default mercuryApi

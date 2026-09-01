@@ -28,31 +28,33 @@ describe('useBotKPIs', () => {
     getBotKPIsMock.mockReset()
   })
 
-  it('calls getBotKPIs with brand/from/to', async () => {
+  it('calls getBotKPIs with brand + window params', async () => {
     getBotKPIsMock.mockResolvedValueOnce({
       conversion_form_to_qualified_pct: 12.4,
       median_time_to_qualify_min: 3.1,
       offer_acceptance_pct: null,
       escalation_rate_pct: null,
+      window_used: '30d',
+      tenant_id: 'tis',
     })
     const { result } = renderHook(
-      () => useBotKPIs({ brand: 'tis', from: '2026-01-01', to: '2026-12-31' }),
+      () => useBotKPIs({ brand: 'tis', window: '30d' }),
       { wrapper: makeWrapper() },
     )
     await waitFor(() => expect(result.current.data).toBeDefined())
     expect(getBotKPIsMock).toHaveBeenCalledTimes(1)
     const arg = getBotKPIsMock.mock.calls[0]?.[0] as Record<string, unknown>
     expect(arg.brand).toBe('tis')
-    expect(arg.from).toBe('2026-01-01')
-    expect(arg.to).toBe('2026-12-31')
+    expect(arg.window).toBe('30d')
   })
 
-  it('returns the four locked KPI fields', async () => {
+  it('returns the four locked KPI fields directly from the flat response', async () => {
     getBotKPIsMock.mockResolvedValueOnce({
       conversion_form_to_qualified_pct: 12.4,
       median_time_to_qualify_min: 3.1,
       offer_acceptance_pct: null,
       escalation_rate_pct: null,
+      window_used: '30d',
     })
     const { result } = renderHook(() => useBotKPIs({}), { wrapper: makeWrapper() })
     await waitFor(() => expect(result.current.data).toBeDefined())

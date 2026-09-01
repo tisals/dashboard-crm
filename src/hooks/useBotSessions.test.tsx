@@ -33,30 +33,30 @@ describe('useBotSessions', () => {
     getBotSessionsMock.mockReset()
   })
 
-  it('calls getBotSessions with merged params including page + limit', async () => {
-    getBotSessionsMock.mockResolvedValueOnce({ rows: [], total: 0, page: 1, per_page: 50 })
+  it('calls getBotSessions with the full filters object (offset/limit pass through)', async () => {
+    getBotSessionsMock.mockResolvedValueOnce({ rows: [], total: 0, limit: 50, offset: 0 })
     const { result } = renderHook(
-      () => useBotSessions({ brand: 'tis', status: 'active' }, 1, 50),
+      () => useBotSessions({ brand: 'tis', status: 'running', limit: 50, offset: 0 }),
       { wrapper: makeWrapper() },
     )
     await waitFor(() => expect(result.current.data).toBeDefined())
     expect(getBotSessionsMock).toHaveBeenCalledTimes(1)
     const callArg = getBotSessionsMock.mock.calls[0]?.[0] as Record<string, unknown>
     expect(callArg.brand).toBe('tis')
-    expect(callArg.status).toBe('active')
-    expect(callArg.page).toBe(1)
+    expect(callArg.status).toBe('running')
     expect(callArg.limit).toBe(50)
+    expect(callArg.offset).toBe(0)
   })
 
   it('uses the bot-sessions list query key prefix', async () => {
-    getBotSessionsMock.mockResolvedValueOnce({ rows: [], total: 0, page: 1, per_page: 50 })
+    getBotSessionsMock.mockResolvedValueOnce({ rows: [], total: 0, limit: 50, offset: 0 })
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false, gcTime: 0 } },
     })
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     )
-    const { result } = renderHook(() => useBotSessions({}, 1, 50), { wrapper })
+    const { result } = renderHook(() => useBotSessions({ limit: 50, offset: 0 }), { wrapper })
     await waitFor(() => expect(result.current.isFetching).toBe(false))
     // Inspect the cache key.
     const cache = client.getQueryCache().getAll()

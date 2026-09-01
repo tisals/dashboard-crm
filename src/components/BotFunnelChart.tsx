@@ -6,9 +6,11 @@ interface BotFunnelChartProps {
 }
 
 const STAGE_ORDER: Array<{ key: BotSession['status']; label: string; color: string }> = [
-  { key: 'active', label: 'Activa', color: '#14b8a6' },
+  { key: 'running', label: 'En curso', color: '#14b8a6' },
   { key: 'qualified', label: 'Calificada', color: '#10b981' },
-  { key: 'closed', label: 'Cerrada', color: '#64748b' },
+  { key: 'offer_sent', label: 'Oferta enviada', color: '#3b82f6' },
+  { key: 'offer_accepted', label: 'Oferta aceptada', color: '#10b981' },
+  { key: 'handoff', label: 'Handoff comercial', color: '#f59e0b' },
   { key: 'escalated', label: 'Escalada', color: '#f59e0b' },
   { key: 'abandoned', label: 'Abandonada', color: '#ef4444' },
 ]

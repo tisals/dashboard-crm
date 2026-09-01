@@ -35,6 +35,53 @@ function makeWrapper() {
   )
 }
 
+const SESSION_QUALIFIED_ASSIGNED = {
+  id: 1,
+  session_key: 'qualified-assigned',
+  brand: 'tis',
+  tenant_id: 'tis',
+  status: 'qualified' as const,
+  source: 'bot' as const,
+  started_at: '2026-01-01T00:00:00Z',
+  last_message_at: '2026-01-01T00:00:00Z',
+  purged_at: null,
+  oportunidad_id: 10,
+  channel: 'dashboard',
+  project: null,
+  model: 'minimax-text-01',
+  persona: 'setter-tis',
+  messages: [],
+  tool_calls: [],
+  decisions: [],
+  generated_assets: [],
+  prompt_tokens: 0,
+  completion_tokens: 0,
+  total_tokens: 0,
+  cost_usd: 0,
+  ended_at: null,
+  duration_seconds: 0,
+  profile: 'setter-tis',
+  persona_id: 1,
+  first_message_at: '2026-01-01T00:00:00Z',
+  bot_source_profile: 'setter-tis',
+}
+
+const SESSION_QUALIFIED_UNASSIGNED = {
+  ...SESSION_QUALIFIED_ASSIGNED,
+  id: 2,
+  session_key: 'qualified-unassigned',
+  started_at: '2026-01-02T00:00:00Z',
+  last_message_at: '2026-01-02T00:00:00Z',
+  first_message_at: '2026-01-02T00:00:00Z',
+  oportunidad_id: null,
+}
+
+const SESSION_SIMPLE = {
+  ...SESSION_QUALIFIED_ASSIGNED,
+  id: 3,
+  session_key: 'sess-1',
+}
+
 describe('BotSessionsIndexPage integration', () => {
   beforeEach(() => {
     getBotSessionsMock.mockReset()
@@ -44,52 +91,23 @@ describe('BotSessionsIndexPage integration', () => {
       median_time_to_qualify_min: 3.1,
       offer_acceptance_pct: null,
       escalation_rate_pct: null,
+      window_used: '30d',
     })
   })
 
   it('renders the empty state when the list resolves empty', async () => {
-    getBotSessionsMock.mockResolvedValue({ rows: [], total: 0, page: 1, per_page: 50 })
+    getBotSessionsMock.mockResolvedValue({ rows: [], total: 0, limit: 50, offset: 0 })
     render(<BotSessionsIndexPage />, { wrapper: makeWrapper() })
     await waitFor(() => expect(screen.getByTestId('bot-sessions-empty')).toBeInTheDocument())
     expect(screen.getByText(/Sin sesiones para los filtros aplicados/i)).toBeInTheDocument()
   })
 
   it('does NOT issue a new axios call when toggling "Calificadas sin asignar" (R5)', async () => {
-    const qualifiedWithOpp: Parameters<typeof getBotSessionsMock>[0] extends never ? never : never =
-      undefined as never
-    void qualifiedWithOpp
     getBotSessionsMock.mockResolvedValue({
-      rows: [
-        {
-          session_key: 'qualified-assigned',
-          brand: 'tis',
-          tenant_id: 'tis',
-          status: 'qualified',
-          source: 'bot',
-          started_at: '2026-01-01T00:00:00Z',
-          last_message_at: '2026-01-01T00:00:00Z',
-          purged_at: null,
-          oportunidad_id: 10,
-          comercial_asignado_id: 42,
-          message_count: 3,
-        },
-        {
-          session_key: 'qualified-unassigned',
-          brand: 'tis',
-          tenant_id: 'tis',
-          status: 'qualified',
-          source: 'bot',
-          started_at: '2026-01-02T00:00:00Z',
-          last_message_at: '2026-01-02T00:00:00Z',
-          purged_at: null,
-          oportunidad_id: null,
-          comercial_asignado_id: null,
-          message_count: 1,
-        },
-      ],
+      rows: [SESSION_QUALIFIED_ASSIGNED, SESSION_QUALIFIED_UNASSIGNED],
       total: 2,
-      page: 1,
-      per_page: 50,
+      limit: 50,
+      offset: 0,
     })
     render(<BotSessionsIndexPage />, { wrapper: makeWrapper() })
     await waitFor(() =>
@@ -108,24 +126,10 @@ describe('BotSessionsIndexPage integration', () => {
 
   it('does not render destructive buttons (R8 — no delete/close/reassign/escalate)', async () => {
     getBotSessionsMock.mockResolvedValue({
-      rows: [
-        {
-          session_key: 'sess-1',
-          brand: 'tis',
-          tenant_id: 'tis',
-          status: 'qualified',
-          source: 'bot',
-          started_at: '2026-01-01T00:00:00Z',
-          last_message_at: '2026-01-01T00:00:00Z',
-          purged_at: null,
-          oportunidad_id: 10,
-          comercial_asignado_id: 42,
-          message_count: 3,
-        },
-      ],
+      rows: [SESSION_SIMPLE],
       total: 1,
-      page: 1,
-      per_page: 50,
+      limit: 50,
+      offset: 0,
     })
     render(<BotSessionsIndexPage />, { wrapper: makeWrapper() })
     await waitFor(() => expect(screen.getByTestId('bot-session-card-sess-1')).toBeInTheDocument())

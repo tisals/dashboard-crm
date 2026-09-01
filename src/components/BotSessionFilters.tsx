@@ -1,8 +1,8 @@
-import type { BotSessionBrand, BotSessionSource, BotSessionStatus } from '../api/types'
+import type { BotSessionSource, BotSessionStatus } from '../api/types'
 import { useAuth } from '../context/AuthContext'
 
 export interface BotSessionFiltersValue {
-  brand: BotSessionBrand[]
+  brand: string[]
   status: BotSessionStatus[]
   source: BotSessionSource | ''
   from: string
@@ -25,8 +25,18 @@ interface BotSessionFiltersProps {
   onClear: () => void
 }
 
-const BRANDS: BotSessionBrand[] = ['tis', 'safe-health', 'alejandro']
-const STATUSES: BotSessionStatus[] = ['active', 'qualified', 'closed', 'escalated', 'abandoned']
+// In the ITER-4 enriched status enum the agent adds handoff/offer_sent/offer_accepted
+// alongside the historic 5. We expose all 7 to admin/super_admin.
+const BRANDS: string[] = ['tis', 'safe-health', 'alejandro']
+const STATUSES: BotSessionStatus[] = [
+  'running',
+  'qualified',
+  'offer_sent',
+  'offer_accepted',
+  'handoff',
+  'escalated',
+  'abandoned',
+]
 const SOURCES: { value: BotSessionSource; label: string }[] = [
   { value: 'bot', label: 'Bot' },
   { value: 'human', label: 'Humano' },
@@ -39,7 +49,7 @@ const SOURCES: { value: BotSessionSource; label: string }[] = [
  *               comercial cannot filter by brand because their visibility is
  *               server-enforced per `comercial_asignado_id`).
  *  - admin/super_admin: full set, plus the "Calificadas sin asignar" toggle.
- *  - operaciones: would normally not see this page (guard at /crm/bot-sessions).
+ *  - operaciones: would normally not see this page (guard at /bot-sessions).
  */
 export function BotSessionFilters({ value, onChange, onClear }: BotSessionFiltersProps) {
   const { role } = useAuth()
@@ -48,17 +58,13 @@ export function BotSessionFilters({ value, onChange, onClear }: BotSessionFilter
   const showStatus = slug === 'super_admin' || slug === 'admin'
   const showUnassigned = slug === 'super_admin' || slug === 'admin'
 
-  function toggleBrand(b: BotSessionBrand) {
-    const next = value.brand.includes(b)
-      ? value.brand.filter((x) => x !== b)
-      : [...value.brand, b]
+  function toggleBrand(b: string) {
+    const next = value.brand.includes(b) ? value.brand.filter((x) => x !== b) : [...value.brand, b]
     onChange({ ...value, brand: next })
   }
 
   function toggleStatus(s: BotSessionStatus) {
-    const next = value.status.includes(s)
-      ? value.status.filter((x) => x !== s)
-      : [...value.status, s]
+    const next = value.status.includes(s) ? value.status.filter((x) => x !== s) : [...value.status, s]
     onChange({ ...value, status: next })
   }
 

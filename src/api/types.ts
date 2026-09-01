@@ -592,32 +592,81 @@ export interface Pipeline {
   updated_at: string
 }
 
-// ── Mercury iter 4 — Bot Sessions ────────────────
+// ── Mercury iter 4 — Bot Sessions (read-side snapshot via crm-laravel) ──
+//
+// CQRS pivot 2026-09-01: the read-side paths are proxied through crm-laravel
+// (Minerva) which owns the snapshot table `mercurio_personas_snapshot` that
+// Mercurio syncs via webhook/poll. The dashboard never talks to Mercurio
+// directly for reads — only crm-laravel.
+//
+// Contract source: Mercurio `routers/agents_sessions.py` + the crm-laravel
+// proxy that wraps the snapshot read endpoint. Path prefix is fixed at
+// `/api/v1/agents/*`; never `/bot-sessions/*`. Auth is mandatory via
+// `Authorization: Bearer <JWT>` (Sanctum) OR `X-API-Key: <key>` — server
+// rejects all requests without a token containing `tenant_id` (H-7).
 
-export type BotSessionBrand = 'tis' | 'safe-health' | 'alejandro'
-export type BotSessionStatus = 'active' | 'qualified' | 'closed' | 'escalated' | 'abandoned'
 export type BotSessionSource = 'bot' | 'human'
 
+/** Server-side status enum (new richer version 2026-09-01). */
+export type BotSessionStatus =
+  | 'running'
+  | 'qualified'
+  | 'offer_sent'
+  | 'offer_accepted'
+  | 'handoff'
+  | 'escalated'
+  | 'abandoned'
+
+/** Fully populated session shape (GET /sessions/{key} `data` field). */
 export interface BotSession {
+  id: number
   session_key: string
-  brand: BotSessionBrand
-  tenant_id: string
+  channel?: string
+  brand?: string
+  project?: string
   status: BotSessionStatus
+  model?: string
+  persona?: string
+  messages: unknown[]
+  tool_calls: unknown[]
+  decisions: unknown[]
+  generated_assets: unknown[]
+  prompt_tokens?: number
+  completion_tokens?: number
+  total_tokens?: number
+  cost_usd?: number
+  started_at?: string
+  last_activity_at?: string
+  ended_at?: string | null
+  duration_seconds?: number
+  /** Always present in every payload; per-tenant isolation. */
+  tenant_id: string
+  profile?: string
+  persona_id?: number
+  oportunidad_id?: number | null
   source: BotSessionSource
-  started_at: string
-  last_message_at: string
+  first_message_at?: string
+  last_message_at?: string
+  bot_source_profile?: string
+  /**
+   * Populated ONLY when the messages were purged by the 60-day cleanup cron
+   * (Mercury §13 batch E). Treat `null` and the absence of a session as
+   * distinct states; the detail UI must show a "PII purged" badge when this
+   * is non-null.
+   */
   purged_at: string | null
-  oportunidad_id: number | null
-  comercial_asignado_id: number | null
-  message_count: number
-  facts?: Record<string, unknown>
 }
 
+/** Aggregate KPIs returned by GET /agents/kpis. */
 export interface BotSessionKPIs {
   conversion_form_to_qualified_pct: number | null
   median_time_to_qualify_min: number | null
   offer_acceptance_pct: number | null
   escalation_rate_pct: number | null
+  /** '7d' | '14d' | '30d' | '90d' — the window the server actually applied. */
+  window_used?: '7d' | '14d' | '30d' | '90d'
+  /** Tenant the response was scoped to. */
+  tenant_id?: string
 }
 
 export interface BotFact {
@@ -627,26 +676,66 @@ export interface BotFact {
 }
 
 export interface BotSessionMessage {
-  role: 'user' | 'assistant' | 'system'
+  role: 'user' | 'assistant' | 'system' | string
   content: string
   created_at: string
 }
 
+/**
+ * Response envelopes (the Mercurio/crm-laravel wrappers always return at
+ * least `{ success: boolean }` at the top; the data payload is in `data`).
+ */
+
 export interface BotSessionDetailResponse {
-  session: BotSession
+  success: boolean
+  data: BotSession
 }
 
-export interface BotSessionMessagesResponse {
-  messages: BotSessionMessage[]
-  purged: boolean
-  purged_at: string | null
+export interface BotSessionsPagination {
+  total: number
+  limit: number
+  offset: number
 }
 
 export interface BotSessionsListResponse {
+  success: boolean
   data: BotSession[]
-  total: number
-  page: number
-  per_page: number
+  pagination: BotSessionsPagination
+}
+
+/**
+ * GET /sessions/{key}/messages — flat shape (no envelope), so this is the
+ * one place where we don't go through `{success, data}`.
+ */
+export interface BotSessionMessagesResponse {
+  messages: BotSessionMessage[]
+  purged: boolean
+  purged_at?: string | null
+}
+
+/** List+detail filter interface — mirrors the crm-laravel proxy query params. */
+export interface BotSessionsFilter {
+  channel?: string
+  idea_id?: number
+  brand?: string
+  /** Alias of `brand`. Either works; canonical is `brand`. */
+  tenant?: string
+  status?: BotSessionStatus
+  source?: BotSessionSource
+  from?: string // ISO8601
+  to?: string // ISO8601
+  /** 1-200, default 50. */
+  limit?: number
+  /** default 0. */
+  offset?: number
+}
+
+export interface BotSessionUpsertResponse {
+  success: boolean
+  id: number
+  session_key: string
+  status: BotSessionStatus
+  created_at: string
 }
 
 
