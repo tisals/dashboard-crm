@@ -8,20 +8,34 @@ import type {
 } from './types'
 
 /**
- * Mercury setter-bot gateway (Phase 6 of iter 4).
+ * Bot-sessions read-side gateway — Phase 6 of iter 4.
  *
- * Mirrors `crmApi.ts:42-73` — same Bearer-from-localStorage pattern, same 401 → redirect
- * behavior. Tenant scoping is server-enforced via JWT; the dashboard NEVER sends
- * `tenant_id` from the client.
+ * NOTE: CQRS pivot 2026-09-01 — the read-side queries previously went to
+ * Mercurio at :8000 (gateway). They now consume the read-side snapshot
+ * in crm-laravel (Minerva) at :8001 via the new endpoints under
+ * `/api/v1/bot-sessions/*`. Mercurio still owns the write-side
+ * (setter bot save_fact etc.) but is no longer the read-side for the
+ * dashboard. See OQ-6 CQRS pattern in
+ * `Mercury/docs/design/ADD-PLATFORM-001-ITER-4-multi-agent-saas.md`.
  *
- * Base URL precedence: `VITE_MERCURY_API_BASE_URL` → `http://localhost:8002/api/v1`.
+ * Mirrors `crmApi.ts:42-73` — same Bearer-from-localStorage pattern, same
+ * 401 → clear+redirect behavior. Tenant scoping is server-enforced via JWT;
+ * the dashboard NEVER sends `tenant_id` from the client.
+ *
+ * BASE URL: hardcoded for the live dev container (`minerva-dashboard` was
+ * built earlier with a stale `.env` pointing at the now-removed Mercury
+ * write-side port :8002; the read-side lives in crm-laravel :8001).
+ *
+ * To override in a future build pointing elsewhere:
+ *   - Re-introduce `import.meta.env.VITE_MERCURY_API_BASE_URL` below
+ *   - Update `.env` / `.env.dev`
+ *   - Rebuild the container (Vite bakes at build time)
  */
 
-const MERCURY_API_BASE_URL =
-  import.meta.env.VITE_MERCURY_API_BASE_URL ?? 'http://localhost:8002/api/v1'
+const BOT_SESSIONS_API_BASE_URL = 'http://localhost:8001/api/v1'
 
 const mercuryApi = axios.create({
-  baseURL: MERCURY_API_BASE_URL,
+  baseURL: BOT_SESSIONS_API_BASE_URL,
   timeout: 60000,
   headers: {
     'Content-Type': 'application/json',
@@ -69,7 +83,7 @@ export interface BotSessionsFilter {
 export async function getBotSessions(
   filters: BotSessionsFilter = {},
 ): Promise<{ rows: BotSession[]; total: number; page: number; per_page: number }> {
-  const { data } = await mercuryApi.get<BotSessionsListResponse>('/agents/sessions', {
+  const { data } = await mercuryApi.get<BotSessionsListResponse>('/bot-sessions/sessions', {
     params: filters,
   })
   return {
@@ -82,7 +96,7 @@ export async function getBotSessions(
 
 export async function getBotSessionDetail(sessionKey: string): Promise<BotSession> {
   const { data } = await mercuryApi.get<BotSessionDetailResponse>(
-    `/agents/sessions/${encodeURIComponent(sessionKey)}`,
+    `/bot-sessions/sessions/${encodeURIComponent(sessionKey)}`,
   )
   return data.session
 }
@@ -91,7 +105,7 @@ export async function getBotSessionMessages(
   sessionKey: string,
 ): Promise<BotSessionMessagesResponse> {
   const { data } = await mercuryApi.get<BotSessionMessagesResponse>(
-    `/agents/sessions/${encodeURIComponent(sessionKey)}/messages`,
+    `/bot-sessions/sessions/${encodeURIComponent(sessionKey)}/messages`,
   )
   return data
 }
@@ -99,7 +113,7 @@ export async function getBotSessionMessages(
 export async function getBotKPIs(
   filters: Omit<BotSessionsFilter, 'page' | 'offset' | 'limit' | 'status' | 'source'> = {},
 ): Promise<BotSessionKPIs> {
-  const { data } = await mercuryApi.get<{ data: BotSessionKPIs }>('/agents/kpis', {
+  const { data } = await mercuryApi.get<{ data: BotSessionKPIs }>('/bot-sessions/kpis', {
     params: filters,
   })
   return data.data
@@ -112,7 +126,7 @@ export async function getBotKPIs(
  * Returns 'ok' on 200 + valid envelope, 'unauth' on 401, 'down' otherwise.
  */
 const mercuryHealthApi = axios.create({
-  baseURL: MERCURY_API_BASE_URL,
+  baseURL: BOT_SESSIONS_API_BASE_URL,
   timeout: 3000,
   headers: { Accept: 'application/json' },
 })
@@ -121,7 +135,7 @@ export type MercuryHealthState = 'ok' | 'unauth' | 'down'
 
 export async function checkMercuryHealth(): Promise<MercuryHealthState> {
   try {
-    const { data } = await mercuryHealthApi.get('/agents/health', { timeout: 3000 })
+    const { data } = await mercuryHealthApi.get('/bot-sessions/health', { timeout: 3000 })
     return data?.success === true ? 'ok' : 'unauth'
   } catch (e: unknown) {
     const status = (e as { response?: { status?: number } })?.response?.status
