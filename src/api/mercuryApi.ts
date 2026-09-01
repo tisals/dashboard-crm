@@ -10,30 +10,27 @@ import type {
 } from './types'
 
 /**
- * Bot-sessions read-side gateway — Phase 6 of iter 4, CQRS realization.
+ * Bot-sessions gateway — Phase 6 of iter 4.
  *
- * Read-side (this file): every GET goes through the crm-laravel (Minerva)
- * proxy that fronts Mercurio's `mercurio_personas_snapshot` table. Path
- * prefix: `/api/v1/agents/*`. Tenant isolation is enforced server-side via
- * the JWT `tenant_id` claim (H-7); the dashboard NEVER passes `tenant_id`
- * from the client.
+ * Path prefix: `/api/v1/agents/*`. Tenant isolation is enforced server-side
+ * via the JWT `tenant_id` claim (H-7); the dashboard NEVER passes
+ * `tenant_id` from the client.
  *
- * Write-side (handled by Mercurio's setter bot, not the dashboard): POST
- * `/api/v1/agents/sessions` and PATCH `/api/v1/agents/sessions/{session_key}`
- * are listed here for parity / future use but the dashboard does not yet
- * call them.
+ * The endpoints live on the Mercurio (FastAPI) backend, NOT on crm-laravel.
+ * The crm-laravel `mercurio_personas_snapshot` table referenced in ADD §13
+ * is the future read-side once Mercurio publishes a webhook into it; for
+ * now Mercurio is the only source of truth.
  *
- * Mirrors `crmApi.ts:42-73` — Bearer-from-localStorage + 401 → clear +
- * redirect. Token comes from crm-laravel's `/auth/login`.
+ * Auth: `Authorization: Bearer <JWT>` from `localStorage.auth_token` (the
+ * Sanctum token issued by crm-laravel's `/auth/login`). 401 responses
+ * clear the token and redirect to /login (mirrors `crmApi.ts:42-73`).
  *
- * BASE URL: hardcoded to crm-laravel (Minerva) host port 8001 in this dev
- * environment. Mercurio still owns the write-side elsewhere (host :8000).
- *
- * To override in a future build: re-introduce `import.meta.env` below and
- * update `.env` / `.env.dev`. Vite bakes env vars at build time.
+ * BASE URL: hardcoded to Mercurio host port 8000 in this dev environment.
+ * If a future build wants to override, re-introduce `import.meta.env`
+ * below (Vite bakes at build time).
  */
 
-const BOT_SESSIONS_API_BASE_URL = 'http://localhost:8001/api/v1'
+const BOT_SESSIONS_API_BASE_URL = 'http://localhost:8000/api/v1'
 
 const mercuryApi = axios.create({
   baseURL: BOT_SESSIONS_API_BASE_URL,
