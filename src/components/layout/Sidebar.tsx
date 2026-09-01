@@ -23,6 +23,7 @@ import {
   UserCircle,
   Boxes,
   KeyRound,
+  Bot,
 } from 'lucide-react'
 
 const moduleIcons: Record<string, React.ComponentType<any>> = {
@@ -45,6 +46,7 @@ const moduleIcons: Record<string, React.ComponentType<any>> = {
   [MODULES.SETTINGS_PERSONAS]: UserCircle,
   [MODULES.APPS_POR_ENTIDAD]: Boxes,
   [MODULES.SETTINGS_USUARIOS_PERMISOS]: KeyRound,
+  [MODULES.BOT_SESSIONS]: Bot,
 }
 
 const moduleLabels: Record<string, string> = {
@@ -67,6 +69,7 @@ const moduleLabels: Record<string, string> = {
   [MODULES.SETTINGS_PERSONAS]: 'Personas',
   [MODULES.APPS_POR_ENTIDAD]: 'Apps por Entidad',
   [MODULES.SETTINGS_USUARIOS_PERMISOS]: 'Permisos Usuarios',
+  [MODULES.BOT_SESSIONS]: 'Bot Sessions',
 }
 
 interface GroupDef {
@@ -77,7 +80,15 @@ interface GroupDef {
 const GROUPS: GroupDef[] = [
   {
     label: 'CRM',
-    modules: [MODULES.DASHBOARD, MODULES.DIRECTORIO, MODULES.CONTACTOS, MODULES.CRM, MODULES.PIPELINES, MODULES.SEGUIMIENTOS],
+    modules: [
+      MODULES.DASHBOARD,
+      MODULES.DIRECTORIO,
+      MODULES.CONTACTOS,
+      MODULES.CRM,
+      MODULES.PIPELINES,
+      MODULES.SEGUIMIENTOS,
+      MODULES.BOT_SESSIONS,
+    ],
   },
   {
     label: 'ERP',
@@ -105,6 +116,7 @@ function moduleToPath(module: string): string {
   // sidebar link points at the user list (Usuarios module) where admins pick
   // who to manage permissions for.
   if (module === MODULES.SETTINGS_USUARIOS_PERMISOS) return '/usuarios'
+  if (module === MODULES.BOT_SESSIONS) return '/bot-sessions'
   return `/${module}`
 }
 
