@@ -13,24 +13,116 @@ import type {
  * Bot-sessions gateway — Phase 6 of iter 4.
  *
  * Path prefix: `/api/v1/agents/*`. Tenant isolation is enforced server-side
- * via the JWT `tenant_id` claim (H-7); the dashboard NEVER passes
- * `tenant_id` from the client.
+ * via the JWT `tenant_id` claim inside the Mercurio JWT (H-7); the dashboard
+ * NEVER passes `tenant_id` from the client.
  *
- * The endpoints live on the Mercurio (FastAPI) backend, NOT on crm-laravel.
- * The crm-laravel `mercurio_personas_snapshot` table referenced in ADD §13
- * is the future read-side once Mercurio publishes a webhook into it; for
- * now Mercurio is the only source of truth.
+ * Auth (per Mercurio `routers/agents_sessions.py:resolve_tenant_id`):
+ *   - `Authorization: Bearer <jwt>` or `X-API-Key: <jwt>`
+ *   - JWT must be signed with MERCURIO_JWT_SECRET and contain `tenant_id`.
+ *   - The legacy static SAILUS_API_TOKEN is explicitly rejected (401) — the
+ *     dashboard must never use it.
  *
- * Auth: `Authorization: Bearer <JWT>` from `localStorage.auth_token` (the
- * Sanctum token issued by crm-laravel's `/auth/login`). 401 responses
- * clear the token and redirect to /login (mirrors `crmApi.ts:42-73`).
+ * Token lifecycle (per ADD §13.8 `crm_client.exchange_token`):
+ *   1. User logs in via crm-laravel `/auth/login` → Sanctum token in
+ *      `localStorage.auth_token`.
+ *   2. On first Mercurio call, the dashboard posts the Sanctum token to
+ *      Mercurio's `POST /api/v1/token-exchange` (header `X-API-Key`)
+ *      and caches the returned JWT in `localStorage.mercurio_token`.
+ *   3. Subsequent calls reuse the cached JWT. If Mercurio returns 401
+ *      (expired or invalid) the cache is invalidated and step 2 retries.
  *
  * BASE URL: hardcoded to Mercurio host port 8000 in this dev environment.
- * If a future build wants to override, re-introduce `import.meta.env`
- * below (Vite bakes at build time).
  */
 
 const BOT_SESSIONS_API_BASE_URL = 'http://localhost:8000/api/v1'
+const MERCURIO_TOKEN_STORAGE_KEY = 'mercurio_token'
+
+/**
+ * Lazily fetch + cache the Mercurio JWT.
+ *
+ * Promise caching: concurrent first calls share the same in-flight promise
+ * (avoids stampede of exchange-token requests). Result cached in module
+ * scope and localStorage.
+ */
+let tokenPromise: Promise<string> | null = null
+
+function invalidateMercurioToken(): void {
+  tokenPromise = null
+  try {
+    localStorage.removeItem(MERCURIO_TOKEN_STORAGE_KEY)
+  } catch {
+    /* SSR / sandbox */
+  }
+}
+
+async function exchangeSanctumForMercurio(sanctumToken: string): Promise<string> {
+  const resp = await fetch(`${BOT_SESSIONS_API_BASE_URL}/token-exchange`, {
+    method: 'POST',
+    headers: {
+      'X-API-Key': sanctumToken,
+      Accept: 'application/json',
+    },
+  })
+  if (!resp.ok) {
+    throw new Error(`Mercurio exchange-token failed: HTTP ${resp.status}`)
+  }
+  const data: unknown = await resp.json()
+  const jwt =
+    (typeof data === 'object' && data && 'token' in data && (data as { token?: unknown }).token) ||
+    (typeof data === 'object' && data && 'access_token' in data && (data as { access_token?: unknown }).access_token) ||
+    (typeof data === 'object' && data && 'jwt' in data && (data as { jwt?: unknown }).jwt)
+  if (typeof jwt !== 'string' || jwt.length === 0) {
+    throw new Error('Mercurio exchange-token: no JWT in response')
+  }
+  return jwt
+}
+
+export async function getMercurioToken(): Promise<string> {
+  if (tokenPromise) return tokenPromise
+
+  // Fast path: already cached from a previous call this session
+  try {
+    const cached = localStorage.getItem(MERCURIO_TOKEN_STORAGE_KEY)
+    if (cached) {
+      tokenPromise = Promise.resolve(cached)
+      return cached
+    }
+  } catch {
+    /* ignore */
+  }
+
+  const sanctum = (() => {
+    try {
+      return localStorage.getItem('auth_token')
+    } catch {
+      return null
+    }
+  })()
+  if (!sanctum) {
+    throw new Error('Mercurio auth: no Sanctum token in localStorage — user must log in')
+  }
+
+  tokenPromise = exchangeSanctumForMercurio(sanctum)
+    .then((jwt) => {
+      try {
+        localStorage.setItem(MERCURIO_TOKEN_STORAGE_KEY, jwt)
+      } catch {
+        /* ignore */
+      }
+      return jwt
+    })
+    .catch((err) => {
+      // Allow a retry on next call
+      tokenPromise = null
+      throw err
+    })
+  return tokenPromise
+}
+
+/** Called by AuthContext on logout — drop the cached Mercurio JWT. */
+export function clearMercurioToken(): void {
+  invalidateMercurioToken()
+}
 
 const mercuryApi = axios.create({
   baseURL: BOT_SESSIONS_API_BASE_URL,
@@ -41,25 +133,31 @@ const mercuryApi = axios.create({
   },
 })
 
-// Request interceptor: inject Bearer token from localStorage
-mercuryApi.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-  const token = localStorage.getItem('auth_token')
-  if (token && config.headers) {
-    config.headers.set('Authorization', `Bearer ${token}`)
+// Request interceptor: inject the Mercurio JWT (exchanged from Sanctum).
+// Async because the first call may need to mint the Mercurio JWT.
+mercuryApi.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
+  try {
+    const jwt = await getMercurioToken()
+    if (config.headers) {
+      config.headers.set('Authorization', `Bearer ${jwt}`)
+    }
+  } catch (err) {
+    // Surface in console so a missing Sanctum token is visible during dev.
+    // The request will likely 401 server-side; surface the cause clearly.
+    // eslint-disable-next-line no-console
+    console.error('[mercuryApi] failed to obtain Mercurio JWT', err)
   }
   return config
 })
 
-// Response interceptor: handle 401 → clear token + redirect
+// Response interceptor: on 401 invalidate the cached JWT so the next call
+// re-exchanges. We DO NOT auto-logout here (the user is authenticated against
+// crm-laravel; a Mercurio 401 might just be an expired Mercurio key).
 mercuryApi.interceptors.response.use(
   (response) => response,
   (error: AxiosError) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem('auth_token')
-      localStorage.removeItem('auth_user')
-      if (window.location.pathname !== '/login') {
-        window.location.href = '/login'
-      }
+      invalidateMercurioToken()
     }
     return Promise.reject(error)
   },
@@ -77,7 +175,7 @@ function cleanParams(input: object): Record<string, string | number> {
   return out
 }
 
-// ── Endpoints (locked contract, CQRS read-side) ───
+// ── Endpoints (locked contract, Mercurio read-side) ───
 
 /**
  * GET /api/v1/agents/sessions — paginated list with filters.
