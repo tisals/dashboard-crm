@@ -193,12 +193,12 @@ the user** before doing so (see Open questions #8).
 
 ---
 
-## Update — 2026-08-31 (post-implementation)
+## Update — 2026-08-31 (post-implementation, updated 2026-09-01)
 
 Implementation completed under SDD workflow. Decisions resolved:
 
 - **Endpoints** (corrected from the stale `/api/v1/bot/*` paths above): Mercury iter 4 extends `routers/agents_sessions.py` per OQ-1 lock. Real endpoints are `GET /api/v1/agents/sessions[/{key}[/messages]]` + `GET /api/v1/agents/kpis`. No `bot_router.py` was created. See `Mercury/docs/design/ADD-PLATFORM-001-ITER-4-multi-agent-saas.md` §13.3.
-- **IA placement (Q1)**: Nested `/crm/bot-sessions/*` (NOT top-level). The folder stays `src/pages/bot-sessions/`; routes are nested under the existing `/crm` group in `App.tsx`. `CRMLayout.tsx` gets +1 sub-nav link "Bot Sessions". **No `BotSessionsLayout.tsx` was created** — the stale assumption at L30 is superseded.
+- **IA placement (Q1) — UPDATED**: **Top-level `/bot-sessions`** (user feedback flipped the original nested decision after local dev review — section was too hidden behind a CRM tab). The folder stays `src/pages/bot-sessions/`; routes are top-level in `App.tsx`. `Sidebar.tsx` shows "Bot Sessions" as a regular entry in the CRM group (below Seguimientos, gated by `canAccessModule(MODULES.BOT_SESSIONS)`).
 - **Realtime (Q2)**: 60s polling mirrors `useDashboard.ts` `refetchInterval: 60_000`. No WebSocket.
 - **Multi-tenant + role gating (Q3)**: Per-tenant only. `super_admin` + `admin` → assigned tenant (H-7). `comercial` → only `comercial_asignado_id = current_user_id` (server-enforced). No new `bot_admin` role. Cross-tenant super-admin deferred to ITER-5.
 - **Transcript UX (Q4)**: Badge "PII purged" + locked Timeline. Sessions with `purged_at !== null` render red Badge in `BotSessionCard.tags` + red border + locked `<BotSessionTimeline locked />` with "Transcript purged at {purged_at}" text. Never 404/500.
@@ -207,10 +207,16 @@ Implementation completed under SDD workflow. Decisions resolved:
 
 **Delivery**: single-pr with maintainer-approved `size:exception` (forecast ~1,265 LOC exceeded the 800-line budget by ~465 LOC; user explicit approval 2026-08-31).
 
+**Post-merge follow-ups**:
+- `chore/typing-cleanup` branch: 29 pre-existing tsc errors fixed + 14 calendar tests reactivated (29f2647).
+- Routing flip commit (3175d80): `App.tsx` and `Sidebar.tsx` + `CRMLayout.tsx` cleaned back to pre-bot-sessions (no Bot Sessions sub-nav link).
+- `.env.dev`: Mercury URL = `http://localhost:8000/api/v1` (matches Mercurio docker stack host port in this dev environment).
+
 **SDD artifacts** (now in the repo, all in `openspec/`):
 - `openspec/changes/mercury-iter4-bot-sessions/proposal.md`
 - `openspec/changes/mercury-iter4-bot-sessions/spec.md` → consolidated to `openspec/specs/bot-sessions-dashboard/spec.md`
 - `openspec/changes/mercury-iter4-bot-sessions/design.md`
 - `openspec/changes/mercury-iter4-bot-sessions/tasks.md`
 - `openspec/changes/mercury-iter4-bot-sessions/apply-progress.md`
+- `openspec/changes/mercury-iter4-bot-sessions/verify-report.md`
 3. Produce the proposal/spec/design/tasks docs with mock fixtures so dev can start in parallel with Mercury Phases 2-5.
