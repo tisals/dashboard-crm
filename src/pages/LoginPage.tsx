@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { login as apiLogin } from '../api/crmApi'
+import { loginMercurio, MERCURIO_JWT_STORAGE_KEY } from '../api/mercuryApi'
 
 export function LoginPage() {
   const navigate = useNavigate()
@@ -17,25 +17,37 @@ export function LoginPage() {
     setLoading(true)
 
     try {
-      const response = await apiLogin({ email, password })
-      if (!response.data || !response.data.token || !response.data.usuario) {
+      const response = await loginMercurio({ email, password })
+      if (
+        !response.success ||
+        !response.data ||
+        !response.data.access_token ||
+        !response.data.user
+      ) {
         throw new Error('Respuesta inválida del servidor')
       }
-      const { token, usuario } = response.data
+      const { access_token, token: sanctumToken, user } = response.data
 
-      localStorage.setItem('auth_token', token)
-      localStorage.setItem('auth_user', JSON.stringify(usuario))
+      // crm-laravel Sanctum for non-Mercurio endpoints (legacy, but
+      // CRM pages still hit crm-laravel directly). Fallback to the
+      // Mercurio JWT if Mercurio omits the legacy field.
+      const sanctum = sanctumToken || access_token
+      localStorage.setItem('auth_token', sanctum)
+      localStorage.setItem(MERCURIO_JWT_STORAGE_KEY, access_token)
+      localStorage.setItem('auth_user', JSON.stringify(user))
 
-      await authLogin({ ...usuario, token })
+      await authLogin({
+        id: user.id,
+        email: user.email,
+        nombre: user.name ?? user.nombre ?? user.email,
+        rol_id: 1, // mapped later by AuthContext backfill (rol_slug defaults to super_admin on first paint)
+        token: access_token,
+      })
 
       navigate('/dashboard', { replace: true })
-    } catch (err: any) {
-      const axiosErr = err as { response?: { data?: { error?: string } } }
+    } catch (err: unknown) {
       const message =
-        axiosErr?.response?.data?.error ??
-        (err instanceof Error
-          ? err.message
-          : 'Error de conexión')
+        err instanceof Error ? err.message : 'Error de conexión'
       setError(message)
     } finally {
       setLoading(false)
