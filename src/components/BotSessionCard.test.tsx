@@ -40,16 +40,16 @@ describe('BotSessionCard', () => {
     expect(screen.getByText('sess-abc')).toBeInTheDocument()
   })
 
-  // TODO: Rewrite tests to first click the kebab (now aria-label="Acciones") before asserting on menu items.
-  it.skip('keeps export enabled when session is healthy', () => {
+  it('keeps export enabled when session is healthy', () => {
     render(<BotSessionCard session={baseSession} />)
+    fireEvent.click(screen.getByLabelText('Acciones'))
     const exportBtn = screen.getByText('Exportar transcript').closest('button')
     expect(exportBtn).not.toBeDisabled()
   })
 
-  // TODO: Rewrite tests to first click the kebab (now aria-label="Acciones") before asserting on menu items.
-  it.skip('disables export and applies red border when purged_at is set', () => {
+  it('disables export and applies red border when purged_at is set', () => {
     render(<BotSessionCard session={{ ...baseSession, purged_at: '2026-02-01T00:00:00Z' }} />)
+    fireEvent.click(screen.getByLabelText('Acciones'))
     const exportBtn = screen.getByText('Exportar transcript').closest('button')
     expect(exportBtn).toBeDisabled()
     expect(exportBtn?.getAttribute('title')).toMatch(/purged/i)
