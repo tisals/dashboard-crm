@@ -64,15 +64,20 @@ async function exchangeSanctumForMercurio(sanctumToken: string): Promise<string>
     },
   })
   if (!resp.ok) {
-    throw new Error(`Mercurio exchange-token failed: HTTP ${resp.status}`)
+    throw new Error(`Mercurio token-exchange failed: HTTP ${resp.status}`)
   }
-  const data: unknown = await resp.json()
+  const payload: unknown = await resp.json()
+  // Confirmed 2026-09-01: response is wrapped `{ success: boolean, data: {...} }`.
+  // The JWT sits somewhere inside `data` (key candidates: token, jwt, access_token).
+  const data = (typeof payload === 'object' && payload && 'data' in payload
+    ? (payload as { data?: unknown }).data
+    : payload) as Record<string, unknown> | undefined
   const jwt =
     (typeof data === 'object' && data && 'token' in data && (data as { token?: unknown }).token) ||
-    (typeof data === 'object' && data && 'access_token' in data && (data as { access_token?: unknown }).access_token) ||
-    (typeof data === 'object' && data && 'jwt' in data && (data as { jwt?: unknown }).jwt)
+    (typeof data === 'object' && data && 'jwt' in data && (data as { jwt?: unknown }).jwt) ||
+    (typeof data === 'object' && data && 'access_token' in data && (data as { access_token?: unknown }).access_token)
   if (typeof jwt !== 'string' || jwt.length === 0) {
-    throw new Error('Mercurio exchange-token: no JWT in response')
+    throw new Error('Mercurio token-exchange: no JWT in response.data')
   }
   return jwt
 }
