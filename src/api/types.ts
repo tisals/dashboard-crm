@@ -92,7 +92,7 @@ export interface Entidad {
   identificacion: string
   tipo_persona: 'Natural' | 'Juridica'
   tipo_id?: string
-  estado: 'Activo' | 'Inactivo' | 'Prospecto' | 'Propia'
+  estado: 'Activo' | 'Inactivo' | 'Prospecto' | 'Cliente' | 'Propia'
   email?: string
   telefono?: string
   cantidad_empleados?: number
@@ -108,6 +108,63 @@ export interface Entidad {
   oportunidades_count?: number
   comercial_asignado?: string
   ciudad_nombre?: string
+
+  // ── Enriquecimiento (datos públicos de la empresa) ────────────────────
+  // Resueltos por el backend contra el registro nacional (Confecámaras)
+  // y la tabla del Decreto 768/2022. Vienen en el listado y en el detalle.
+  /** NIT del registro nacional */
+  nit?: string
+  /** Actividad económica principal (CIIU de 4 dígitos) */
+  ciiu_codigo?: string
+  /** Todas las actividades registradas (hasta 4), la principal primero */
+  ciiu_codigos?: string[]
+  /** Clase de riesgo ARL (1 = mínimo … 5 = máximo) */
+  clase_riesgo_ul_num?: number
+  /** La clase en romano ("I" … "V") */
+  clase_riesgo_ul_desc?: string
+  /** Primario / Secundario / Terciario (sale del CIIU principal) */
+  sector_economico?: string
+  /** Cámara de comercio donde está registrada */
+  camara_comercio?: string
+  /** Matrícula mercantil */
+  matricula?: string
+  /** La sigla con la que opera */
+  sigla?: string
+  /** Forma jurídica */
+  tipo_sociedad?: string
+  /** Forma jurídica en palabras */
+  organizacion_juridica?: string
+  /** Origen del dato: rues | socrata | manual */
+  fuente_enriquecimiento?: string
+  /** ISO 8601 */
+  enriquecido_at?: string
+  /** Estado del pipeline de enriquecimiento */
+  enrichment_status?: EnrichmentStatus
+}
+
+/**
+ * The enrichment lifecycle.
+ *
+ *   pending         → todavía no se ha enriquecido
+ *   enriched        → enriquecimiento persistido
+ *   needs_selection → hay candidatos esperando que el usuario elija
+ *   failed          → el registro no la tiene (o el MCP falló)
+ *   skipped         → el filtro de Habeas Data la excluyó
+ */
+export type EnrichmentStatus = 'pending' | 'enriched' | 'needs_selection' | 'failed' | 'skipped'
+
+/**
+ * A candidate company from the national registry.
+ *
+ * The same shape comes from the pending homonymy and from the manual
+ * search, so the user resolves both the same way: pick the legal name.
+ */
+export interface CandidatoEnriquecimiento {
+  razon_social: string
+  nit: string
+  camara_comercio?: string
+  ciudad?: string
+  fuente_origen?: string
 }
 
 export type OportunidadEstado = 'Borrador' | 'Enviada' | 'Aceptada' | 'Rechazada' | 'Ganada' | 'Perdida'

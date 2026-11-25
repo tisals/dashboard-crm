@@ -5,6 +5,7 @@ import type {
   LoginResponse,
   Entidad,
   EntidadCreate,
+  CandidatoEnriquecimiento,
   Oportunidad,
   OportunidadCreate,
   Contacto,
@@ -95,7 +96,7 @@ export async function getDashboard(params?: { comercial_id?: number; fecha_inici
 
 // ── Entidades ────────────────────────────────────
 
-export async function getEntidades(params?: { search?: string; per_page?: number; estado?: string; sort_by?: string; sort_order?: string; page?: number }) {
+export async function getEntidades(params?: { search?: string; per_page?: number; estado?: string; enrichment_status?: string; sort_by?: string; sort_order?: string; page?: number }) {
   const { data } = await crmApi.get<ApiResponse<{ data: Entidad[]; total: number }>>('/entidad', { params })
   return data
 }
@@ -117,6 +118,76 @@ export async function updateEntidad(id: number, payload: Partial<EntidadCreate>)
 
 export async function deleteEntidad(id: number) {
   const { data } = await crmApi.delete<ApiResponse<null>>(`/entidad/${id}`)
+  return data
+}
+
+// ── Enriquecimiento ──────────────────────────────
+//
+// The company's public data (NIT, CIIU, risk class, sector) comes from
+// the national registry. Three states need a human:
+//
+//   needs_selection → the registry has more than one company with that
+//                     name: the candidates are already stored, the user
+//                     picks the legal name.
+//   failed          → the registry does not have the company's legal
+//                     name: the user searches for it by hand.
+//   pending        → nobody has enriched it yet.
+
+/** The candidates of a pending homonymy. */
+export async function getCandidatosEnriquecimiento(entidadId: number) {
+  const { data } = await crmApi.get<ApiResponse<CandidatoEnriquecimiento[]>>(
+    `/entidad/${entidadId}/enriquecimiento/candidatos`,
+  )
+  return data
+}
+
+/**
+ * Search the national registry by legal name.
+ *
+ * The registry is 9.4 million rows: this takes up to 25 s when the
+ * company is NOT there (it has to exhaust its lookups), and a couple of
+ * seconds when it is.
+ */
+export async function buscarEmpresaEnRegistro(razonSocial: string) {
+  const { data } = await crmApi.get<ApiResponse<CandidatoEnriquecimiento[]>>(
+    '/entidad/enriquecimiento/buscar',
+    { params: { razon_social: razonSocial } },
+  )
+  return data
+}
+
+/** Resolve a homonymy: the user picked the legal name (by NIT). */
+export async function seleccionarCandidatoEnriquecimiento(
+  entidadId: number,
+  candidato: { razon_social: string; nit: string },
+) {
+  const { data } = await crmApi.post<ApiResponse<Entidad>>(
+    `/entidad/${entidadId}/enriquecer/seleccionar`,
+    { candidato },
+  )
+  return data
+}
+
+/** Fire the enrichment of one entity (queued: the API answers 202). */
+export async function enriquecerEntidad(entidadId: number) {
+  const { data } = await crmApi.post<ApiResponse<{ queued: boolean }>>(`/entidad/${entidadId}/enriquecer`)
+  return data
+}
+
+/**
+ * Fire the enrichment of many entities at once — the directory's
+ * "re-enrich the failed ones" action.
+ */
+export async function enriquecerVarias(payload: {
+  entidad_ids?: number[]
+  estado?: string
+  forzar?: boolean
+  limite?: number
+}) {
+  const { data } = await crmApi.post<ApiResponse<{ encolados: number; omitidos: number }>>(
+    '/entidad/enriquecer',
+    payload,
+  )
   return data
 }
 
