@@ -112,4 +112,37 @@ describe('EnriquecimientoPanel', () => {
     expect(screen.getByText('Todavía sin enriquecer')).toBeInTheDocument()
     expect(screen.queryByText('901222067')).not.toBeInTheDocument()
   })
+
+  it('warns about a company that is not active in the registry', () => {
+    const onDarDeBaja = vi.fn()
+    render(
+      <EnriquecimientoPanel
+        entidad={entidad({ estado_registro: 'CANCELADA' })}
+        canResolve
+        onResolverHomonimia={noop}
+        onBuscarEnRegistro={noop}
+        onEnriquecer={noop}
+        onDarDeBaja={onDarDeBaja}
+      />,
+    )
+
+    expect(screen.getByText(/No está activa en el registro/i)).toBeInTheDocument()
+    screen.getByText('Dar de baja en el CRM').click()
+    expect(onDarDeBaja).toHaveBeenCalled()
+  })
+
+  it('does not offer to deactivate a company that is active', () => {
+    render(
+      <EnriquecimientoPanel
+        entidad={entidad({ estado_registro: 'ACTIVA' })}
+        canResolve
+        onResolverHomonimia={noop}
+        onBuscarEnRegistro={noop}
+        onEnriquecer={noop}
+        onDarDeBaja={noop}
+      />,
+    )
+
+    expect(screen.queryByText('Dar de baja en el CRM')).not.toBeInTheDocument()
+  })
 })

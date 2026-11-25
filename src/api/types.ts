@@ -140,6 +140,13 @@ export interface Entidad {
   enriquecido_at?: string
   /** Estado del pipeline de enriquecimiento */
   enrichment_status?: EnrichmentStatus
+  /**
+   * El estado de la empresa en el registro nacional: ACTIVA, CANCELADA,
+   * "MATRICULA NUEVA, CONSTITUCION POR TRASLADO"... Una empresa que no
+   * está activa se enriquece igual: el CRM necesita saber que está
+   * desaparecida para darla de baja en vez de seguir perdiendo esfuerzo.
+   */
+  estado_registro?: string
 }
 
 /**

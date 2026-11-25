@@ -25,6 +25,7 @@ import {
   getEntidadUsuarios,
   enriquecerEntidad,
   enriquecerVarias,
+  updateEntidad,
 } from '../api/crmApi';
 import { useAuth } from '../context/AuthContext';
 import { ContactCard } from '../components/ContactCard';
@@ -35,10 +36,10 @@ import { SeguimientoModal } from '../components/SeguimientoModal';
 import { SlidePanel } from '../components/SlidePanel';
 import { ReasignarOportunidadModal } from '../components/ReasignarOportunidadModal';
 import { ConfirmModal } from '../components/ConfirmModal';
-import { EnriquecimientoPanel, riesgoVariant } from '../components/EnriquecimientoPanel';
+import { EnriquecimientoPanel, estaActiva, riesgoVariant } from '../components/EnriquecimientoPanel';
 import { HomonimiaModal } from '../components/HomonimiaModal';
 import { showToast } from '../components/Toast';
-import type { Contacto, Entidad, Oportunidad, Usuario } from '../api/types';
+import type { Contacto, Entidad, EntidadCreate, Oportunidad, Usuario } from '../api/types';
 
 const PER_PAGE = 50;
 
@@ -65,6 +66,7 @@ export function DirectorioPage() {
   const [entityToDelete, setEntityToDelete] = useState<Entidad | null>(null);
   const [homonimiaEntidad, setHomonimiaEntidad] = useState<Entidad | null>(null);
   const [reenriquecerMasivo, setReenriquecerMasivo] = useState(false);
+  const [darDeBajaEntidad, setDarDeBajaEntidad] = useState<Entidad | null>(null);
   const queryClient = useQueryClient();
 
   /* ----------   AUTH   ---------- */
@@ -102,6 +104,21 @@ export function DirectorioPage() {
     },
     onError: (err: unknown) => {
       showToast(err instanceof Error ? err.message : 'No se pudo encolar', 'error');
+    },
+  });
+
+  // The company is not active in the registry: it is deactivated in the
+  // CRM so nobody keeps working on it.
+  const darDeBajaMut = useMutation({
+    mutationFn: (entidad: Entidad) =>
+      updateEntidad(entidad.id, { estado: 'Inactivo' } as Partial<EntidadCreate>),
+    onSuccess: () => {
+      showToast('Empresa dada de baja', 'success');
+      setDarDeBajaEntidad(null);
+      queryClient.invalidateQueries({ queryKey: ['entidades'] });
+    },
+    onError: (err: unknown) => {
+      showToast(err instanceof Error ? err.message : 'No se pudo dar de baja', 'error');
     },
   });
 
@@ -366,6 +383,9 @@ export function DirectorioPage() {
                   ...(entity.enrichment_status === 'failed'
                     ? [{ label: 'No está en el registro', variant: 'red' as const }]
                     : []),
+                  ...(!estaActiva(entity)
+                    ? [{ label: entity.estado_registro ?? 'No activa', variant: 'red' as const }]
+                    : []),
                   ...(entity.clase_riesgo_ul_desc
                     ? [
                         {
@@ -554,10 +574,11 @@ export function DirectorioPage() {
             <EnriquecimientoPanel
               entidad={selectedEntity}
               canResolve={isAdmin}
-              busy={enriquecerMut.isPending}
+              busy={enriquecerMut.isPending || darDeBajaMut.isPending}
               onEnriquecer={() => enriquecerMut.mutate(selectedEntity.id)}
               onResolverHomonimia={() => setHomonimiaEntidad(selectedEntity)}
               onBuscarEnRegistro={() => setHomonimiaEntidad(selectedEntity)}
+              onDarDeBaja={() => setDarDeBajaEntidad(selectedEntity)}
             />
           )}
 
@@ -826,6 +847,31 @@ export function DirectorioPage() {
         loading={reenriquecerMasivoMut.isPending}
         onConfirm={() => reenriquecerMasivoMut.mutate()}
         onCancel={() => setReenriquecerMasivo(false)}
+      />
+      <ConfirmModal
+        open={!!darDeBajaEntidad}
+        variant="danger"
+        title="Dar de baja la empresa"
+        message={
+          darDeBajaEntidad ? (
+            <>
+              ¿Marcar <strong className="text-slate-100">{darDeBajaEntidad.nombre}</strong> como
+              inactiva?
+              <br />
+              <span className="text-slate-400 text-xs">
+                El registro nacional dice que la empresa no está activa
+                {darDeBajaEntidad.estado_registro
+                  ? ` (${darDeBajaEntidad.estado_registro})`
+                  : ''}
+                . Deja de salir en los listados de prospectos y clientes.
+              </span>
+            </>
+          ) : null
+        }
+        confirmLabel="Dar de baja"
+        loading={darDeBajaMut.isPending}
+        onConfirm={() => darDeBajaEntidad && darDeBajaMut.mutate(darDeBajaEntidad)}
+        onCancel={() => setDarDeBajaEntidad(null)}
       />
       <ConfirmModal
         open={!!contactToDelete}

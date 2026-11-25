@@ -18,7 +18,15 @@ interface Props {
   onResolverHomonimia: () => void
   onBuscarEnRegistro: () => void
   onEnriquecer: () => void
+  /** The company is not active in the registry: it can be deactivated. */
+  onDarDeBaja?: () => void
   busy?: boolean
+}
+
+/** The registry's state: ACTIVA means it is alive, anything else is gone. */
+export function estaActiva(entidad: Entidad): boolean {
+  const estado = (entidad.estado_registro ?? '').trim().toUpperCase()
+  return estado === '' || estado === 'ACTIVA'
 }
 
 /** The risk class in colour: I is the lowest risk, V the highest. */
@@ -52,11 +60,13 @@ export function EnriquecimientoPanel({
   onResolverHomonimia,
   onBuscarEnRegistro,
   onEnriquecer,
+  onDarDeBaja,
   busy = false,
 }: Props) {
   const estado = entidad.enrichment_status ?? 'pending'
   const enriched = estado === 'enriched'
   const riesgo = entidad.clase_riesgo_ul_num ?? undefined
+  const activa = estaActiva(entidad)
 
   return (
     <div className="mb-6">
@@ -157,6 +167,27 @@ export function EnriquecimientoPanel({
       {/* Los datos */}
       {enriched && (
         <>
+          {!activa && (
+            <div className="rounded-xl border border-red-700/50 bg-red-900/20 p-4 mb-3">
+              <p className="text-sm text-red-200 font-medium">
+                No está activa en el registro nacional
+              </p>
+              <p className="text-xs text-red-300/70 mt-1">
+                Estado en el registro: {entidad.estado_registro}. Conviene darla de baja
+                en el CRM para no seguir perdiendo esfuerzo en ella.
+              </p>
+              {canResolve && onDarDeBaja && (
+                <button
+                  onClick={onDarDeBaja}
+                  disabled={busy}
+                  className="mt-3 px-3 py-1.5 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-xs font-medium rounded-lg transition-colors"
+                >
+                  Dar de baja en el CRM
+                </button>
+              )}
+            </div>
+          )}
+
           <dl className="grid grid-cols-2 gap-3 rounded-xl border border-slate-700 bg-slate-800/40 p-4">
             <Dato label="NIT" value={entidad.nit} />
             <Dato label="CIIU principal" value={entidad.ciiu_codigo} />
