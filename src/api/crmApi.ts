@@ -36,6 +36,12 @@ import type {
   Pipeline,
   PipelineEtapa,
   UserAppPermisos,
+  FrioCampania,
+  FrioCampaniaDetalle,
+  FrioPaso,
+  FrioPasoPreview,
+  FrioCuentaCorreo,
+  FrioCuentaCorreoCreate,
 } from './types'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8001/api/v1'
@@ -841,6 +847,138 @@ export async function getUserIdentity(userId: number): Promise<UserIdentity> {
     throw new Error(data.error ?? 'Error al obtener identity del usuario')
   }
   return data.data
+}
+
+// ── Campañas de contacto frío ─────────────────────────────────────────────
+
+/** The campaigns of the cold contact. */
+export async function getFrioCampanias(): Promise<FrioCampania[]> {
+  const { data } = await crmApi.get<ApiResponse<FrioCampania[]>>('/frio/campanias')
+  if (!data.success) {
+    throw new Error(data.error ?? 'Error al obtener las campañas')
+  }
+  return data.data ?? []
+}
+
+/** One campaign with its steps, its subscribers and its metrics. */
+export async function getFrioCampania(id: number): Promise<FrioCampaniaDetalle> {
+  const { data } = await crmApi.get<ApiResponse<FrioCampaniaDetalle>>(`/frio/campanias/${id}`)
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'Error al obtener la campaña')
+  }
+  return data.data
+}
+
+/** Edits a campaign (the goal, the links, the daily cap, the criteria). */
+export async function updateFrioCampania(
+  id: number,
+  payload: Partial<FrioCampania>,
+): Promise<FrioCampania> {
+  const { data } = await crmApi.put<ApiResponse<FrioCampania>>(`/frio/campanias/${id}`, payload)
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'Error al actualizar la campaña')
+  }
+  return data.data
+}
+
+/** Activates the campaign (every step approved + the account configured). */
+export async function activarFrioCampania(id: number): Promise<FrioCampania> {
+  const { data } = await crmApi.post<ApiResponse<FrioCampania>>(`/frio/campanias/${id}/activar`)
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'No se pudo activar la campaña')
+  }
+  return data.data
+}
+
+/** Stops the campaign (no more emails go out). */
+export async function desactivarFrioCampania(id: number): Promise<FrioCampania> {
+  const { data } = await crmApi.post<ApiResponse<FrioCampania>>(`/frio/campanias/${id}/desactivar`)
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'No se pudo desactivar la campaña')
+  }
+  return data.data
+}
+
+/** Edits the copy of a step. */
+export async function updateFrioPaso(id: number, payload: Partial<FrioPaso>): Promise<FrioPaso> {
+  const { data } = await crmApi.put<ApiResponse<FrioPaso>>(`/frio/pasos/${id}`, payload)
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'Error al actualizar el paso')
+  }
+  return data.data
+}
+
+/** Approves the copy of a step: this is what the review screen is for. */
+export async function aprobarFrioPaso(id: number): Promise<FrioPaso> {
+  const { data } = await crmApi.post<ApiResponse<FrioPaso>>(`/frio/pasos/${id}/aprobar`)
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'No se pudo aprobar el paso')
+  }
+  return data.data
+}
+
+/** Sends a step back to draft. */
+export async function rechazarFrioPaso(id: number): Promise<FrioPaso> {
+  const { data } = await crmApi.post<ApiResponse<FrioPaso>>(`/frio/pasos/${id}/rechazar`)
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'No se pudo rechazar el paso')
+  }
+  return data.data
+}
+
+/** The copy with the placeholders resolved (how the email will look). */
+export async function previewFrioPaso(
+  id: number,
+  entidadId?: number,
+): Promise<FrioPasoPreview> {
+  const { data } = await crmApi.post<ApiResponse<FrioPasoPreview>>(`/frio/pasos/${id}/preview`, {
+    entidad_id: entidadId ?? null,
+  })
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'No se pudo generar la vista previa')
+  }
+  return data.data
+}
+
+/** The sending accounts (SMTP). */
+export async function getFrioCuentas(): Promise<FrioCuentaCorreo[]> {
+  const { data } = await crmApi.get<ApiResponse<FrioCuentaCorreo[]>>('/frio/cuentas-correo')
+  if (!data.success) {
+    throw new Error(data.error ?? 'Error al obtener las cuentas de correo')
+  }
+  return data.data ?? []
+}
+
+/** Creates a sending account. The password is encrypted on the server. */
+export async function createFrioCuenta(payload: FrioCuentaCorreoCreate): Promise<FrioCuentaCorreo> {
+  const { data } = await crmApi.post<ApiResponse<FrioCuentaCorreo>>('/frio/cuentas-correo', payload)
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'Error al crear la cuenta')
+  }
+  return data.data
+}
+
+/** Edits a sending account. The password is only written, never read. */
+export async function updateFrioCuenta(
+  id: number,
+  payload: Partial<FrioCuentaCorreoCreate>,
+): Promise<FrioCuentaCorreo> {
+  const { data } = await crmApi.put<ApiResponse<FrioCuentaCorreo>>(`/frio/cuentas-correo/${id}`, payload)
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'Error al actualizar la cuenta')
+  }
+  return data.data
+}
+
+/** Checks that the account can authenticate. */
+export async function probarFrioCuenta(id: number): Promise<{ mensaje: string }> {
+  const { data } = await crmApi.post<ApiResponse<{ mensaje: string }>>(
+    `/frio/cuentas-correo/${id}/probar`,
+  )
+  if (!data.success) {
+    throw new Error(data.error ?? 'No se pudo probar la cuenta')
+  }
+  return data.data ?? { mensaje: 'Conexión correcta' }
 }
 
 export default crmApi

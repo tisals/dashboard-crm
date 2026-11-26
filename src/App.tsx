@@ -25,6 +25,8 @@ import { CiudadesPage } from './pages/CiudadesPage'
 import { ProductosPage } from './pages/ProductosPage'
 import { MaestrosPage } from './pages/MaestrosPage'
 import { SeguimientosPage } from './pages/SeguimientosPage'
+import { FrioCampanasPage } from './pages/FrioCampanasPage'
+import { FrioCuentasPage } from './pages/FrioCuentasPage'
 import { SeguimientoCalendarioPage } from './pages/SeguimientoCalendarioPage'
 import { PersonasPage } from './pages/PersonasPage'
 import { AppsPorEntidadPage } from './pages/AppsPorEntidadPage'
@@ -113,6 +115,8 @@ function ProtectedLayout() {
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="pipelines" element={<PipelineAdmin />} />
               <Route path="oportunidad" element={<CRMPage />} />
+              <Route path="frio" element={<FrioCampanasPage />} />
+              <Route path="frio/cuentas" element={<FrioCuentasPage />} />
             </Route>
             <Route path="/bot-sessions" element={<BotSessionsIndexPage />} />
             <Route path="/bot-sessions/:key" element={<BotSessionDetailPage />} />

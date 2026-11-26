@@ -802,4 +802,118 @@ export interface BotSessionUpsertResponse {
   created_at: string
 }
 
+// ── Campañas de contacto frío ─────────────────────────────────────────────
+
+/** A sending account (SMTP). The password is write-only: it is never read back. */
+export interface FrioCuentaCorreo {
+  id: number
+  nombre: string
+  host: string
+  puerto: number
+  usuario: string
+  remitente_email: string
+  remitente_nombre: string | null
+  remitente_titulo: string | null
+  activa: boolean
+  /** Whether a password is stored (it cannot be read). */
+  clave_configurada: boolean
+  campanias_count?: number
+}
+
+export interface FrioCuentaCorreoCreate {
+  nombre: string
+  host: string
+  puerto?: number
+  usuario: string
+  clave?: string
+  remitente_email: string
+  remitente_nombre?: string
+  remitente_titulo?: string
+  activa?: boolean
+}
+
+/** A campaign: a brand, a sending account, a goal and its own pipeline. */
+export interface FrioCampania {
+  id: number
+  nombre: string
+  codigo: string
+  marca: string | null
+  dominio: string | null
+  cuenta_correo_id: number | null
+  pipeline_id: number | null
+  objetivo: string | null
+  tope_diario: number
+  requiere_autorizacion: boolean
+  criterios: Record<string, unknown> | null
+  diagnostico_url: string | null
+  agenda_url: string | null
+  activa: boolean
+  pasos_count?: number
+  suscriptores_count?: number
+  cuenta_correo?: FrioCuentaCorreo | null
+  pipeline?: { id: number; nombre: string; codigo: string } | null
+}
+
+/** A step of the sequence: a wait, a condition, the copy and the CTA. */
+export interface FrioPaso {
+  id: number
+  campania_id: number
+  orden: number
+  tipo: 'autorizacion' | 'comercial'
+  espera_dias: number
+  condicion: Record<string, unknown> | null
+  asunto: string
+  asunto_b: string | null
+  asunto_c: string | null
+  preheader: string | null
+  cuerpo: string
+  cta_etiqueta: string | null
+  cta_url: string | null
+  etapa_destino: string | null
+  estado: 'borrador' | 'aprobado'
+  activo: boolean
+}
+
+export interface FrioCampaniaDetalle {
+  campania: FrioCampania
+  pasos: FrioPaso[]
+  suscriptores: {
+    total: number
+    institucionales: number
+    requieren_autorizacion: number
+    autorizados: number
+    suprimidos: number
+  }
+  eventos: {
+    correo_enviado: number
+    apertura: number
+    clic: number
+    respuesta: number
+    baja: number
+  }
+}
+
+/** The copy with the placeholders already resolved. */
+export interface FrioPasoPreview {
+  asunto: string
+  asunto_b: string
+  preheader: string
+  cuerpo: string
+}
+
+export interface FrioSuscriptor {
+  id: number
+  entidad_id: number
+  contacto_id: number
+  tipo_destinatario: 'institucional' | 'persona_natural'
+  base_legal: string
+  autorizacion_estado: string
+  motivo_clasificacion: string | null
+  banda: string | null
+  envios_total: number
+  estado: string
+  entidad?: { id: number; nombre: string; identificacion: string } | null
+  contacto?: { id: number; nombres: string; apellidos: string; email_contacto: string } | null
+}
+
 

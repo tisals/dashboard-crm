@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Outlet, NavLink, useLocation } from 'react-router-dom'
-import { LayoutList, GitBranch, LayoutDashboard, TrendingUp, Kanban, Plus } from 'lucide-react'
+import { LayoutList, GitBranch, LayoutDashboard, TrendingUp, Kanban, Plus, Send, KeyRound } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { getPipelines } from '../api/crmApi'
 
@@ -136,6 +136,37 @@ export function CRMLayout() {
         >
           <GitBranch size={16} />
           <span>Pipelines</span>
+        </NavLink>
+
+        {/* Campañas en frío tab */}
+        <NavLink
+          to="/crm/frio"
+          end
+          className={({ isActive }) =>
+            `flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+              isActive
+                ? 'bg-teal-700 text-teal-200'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
+            }`
+          }
+        >
+          <Send size={16} />
+          <span>En frío</span>
+        </NavLink>
+
+        {/* Cuentas de envío tab */}
+        <NavLink
+          to="/crm/frio/cuentas"
+          className={({ isActive }) =>
+            `flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+              isActive
+                ? 'bg-teal-700 text-teal-200'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
+            }`
+          }
+        >
+          <KeyRound size={16} />
+          <span>Cuentas SMTP</span>
         </NavLink>
       </nav>
 
