@@ -21,6 +21,7 @@ import {
   Users,
   X,
   CircleDot,
+  AlertTriangle,
 } from 'lucide-react'
 import type { FrioPaso, FrioPasoPreview } from '../api/types'
 
@@ -196,6 +197,14 @@ export function FrioCampanasPage() {
                     valor={detalle.suscriptores.total}
                     pie={`${detalle.suscriptores.institucionales} B2B · ${detalle.suscriptores.requieren_autorizacion} con autorización`}
                   />
+                  {detalle.suscriptores.sin_autoevaluacion > 0 && (
+                    <Metrica
+                      icon={<AlertTriangle size={14} />}
+                      label="Sin autoevaluación"
+                      valor={detalle.suscriptores.sin_autoevaluacion}
+                      pie="No pueden recibir esta copia: no están en el registro SG-SST"
+                    />
+                  )}
                   <Metrica
                     icon={<Mail size={14} />}
                     label="Enviados"

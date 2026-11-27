@@ -891,6 +891,8 @@ export interface FrioCampaniaDetalle {
     requieren_autorizacion: number
     autorizados: number
     suprimidos: number
+    /** The ones the copy cannot be written for (no autoevaluation). */
+    sin_autoevaluacion: number
   }
   eventos: {
     correo_enviado: number
