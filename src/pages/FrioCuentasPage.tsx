@@ -105,6 +105,9 @@ export function FrioCuentasPage() {
                   </>
                 )}
               </p>
+              <p className="text-slate-500 text-xs">
+                {ritmo(c)}
+              </p>
               {typeof c.campanias_count === 'number' && (
                 <p className="text-slate-500 text-xs">
                   {c.campanias_count} campaña(s) la usan
@@ -157,6 +160,24 @@ export function FrioCuentasPage() {
       )}
     </div>
   )
+}
+
+/**
+ * The rhythm of the account, in plain words.
+ *
+ * The daily cap is not a batch: it is a rate that the working day
+ * consumes. With a cap of 900 and an 8-hour window, that is one email
+ * every ~32 seconds.
+ */
+function ritmo(c: FrioCuentaCorreo): string {
+  const tope = c.tope_diario ?? 900
+  const inicio = c.jornada_inicio ?? 8
+  const fin = c.jornada_fin ?? 16
+  const minutos = Math.max(1, (fin - inicio) * 60)
+  const porHora = c.envios_por_hora ?? (tope / minutos) * 60
+  const cada = porHora > 0 ? Math.round(3600 / porHora) : 0
+
+  return `tope ${tope}/día · jornada ${inicio}:00-${fin}:00 · ${Math.round(porHora)}/hora (1 cada ${cada} s)`
 }
 
 /** The form of an account (create or edit). */

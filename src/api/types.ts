@@ -818,6 +818,14 @@ export interface FrioCuentaCorreo {
   /** Whether a password is stored (it cannot be read). */
   clave_configurada: boolean
   campanias_count?: number
+  /** The daily cap of the account. */
+  tope_diario?: number
+  /** The hour the sending window opens. */
+  jornada_inicio?: number
+  /** The hour the sending window closes. */
+  jornada_fin?: number
+  /** The explicit rate (emails per hour); null means it is derived. */
+  envios_por_hora?: number | null
 }
 
 export interface FrioCuentaCorreoCreate {
@@ -899,6 +907,17 @@ export interface FrioPasoPreview {
   asunto_b: string
   preheader: string
   cuerpo: string
+  /** Whose message it is (a real subscriber, or a sample). */
+  muestra: {
+    real: boolean
+    suscriptor_id: number | null
+    nombre: string
+    email: string
+    persona?: string
+    calificacion?: number | null
+    semaforo?: string | null
+    tipo_destinatario?: string
+  }
 }
 
 export interface FrioSuscriptor {

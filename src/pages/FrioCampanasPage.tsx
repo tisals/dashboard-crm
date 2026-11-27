@@ -415,7 +415,21 @@ function EditorPaso({
       {preview && (
         <div className="bg-slate-900 border border-slate-700 rounded-lg p-4 space-y-2">
           <p className="text-xs text-slate-400">
-            Vista previa (los {`{{placeholders}}`} ya resueltos con datos de ejemplo)
+            {preview.muestra.real ? (
+              <>
+                Así le va a llegar a{' '}
+                <span className="text-slate-200 font-medium">
+                  {preview.muestra.nombre}
+                </span>{' '}
+                ({preview.muestra.email}
+                {preview.muestra.calificacion != null && (
+                  <> · autoevaluación {preview.muestra.calificacion}%</>
+                )}
+                {preview.muestra.semaforo && <> · {preview.muestra.semaforo}</>})
+              </>
+            ) : (
+              <>Vista previa con datos de ejemplo (todavía no hay suscriptores a los que mostrar).</>
+            )}
           </p>
           <p className="text-sm font-semibold text-slate-100">{preview.asunto}</p>
           {preview.preheader && (
