@@ -62,6 +62,75 @@ export interface MercurioLoginResponse {
 }
 
 /**
+ * The login failed, and a failure has two faces: the one the person reads
+ * and the one support needs.
+ *
+ * The server answers with a technical envelope
+ * (`{error: CRM_AUTH_FAILED, detail: "Invalid email or password",
+ * request_id: "..."}`). Throwing that text on the screen told the user
+ * nothing they could act on. The message is now a SENTENCE, and the
+ * request id travels next to it for whoever has to read the logs.
+ */
+export class LoginError extends Error {
+  readonly code: string
+  readonly requestId: string
+  readonly status: number
+
+  constructor(code: string, requestId: string, status: number) {
+    super(mensajeDeLogin(code, status))
+    this.name = 'LoginError'
+    this.code = code
+    this.requestId = requestId
+    this.status = status
+  }
+}
+
+/**
+ * What the person on the other side reads.
+ *
+ * The code of the server decides the sentence; the status covers the
+ * cases where there is no code at all (a network failure, a timeout, a
+ * server that fell over).
+ */
+function mensajeDeLogin(code: string, status: number): string {
+  switch (code) {
+    case 'CRM_AUTH_FAILED':
+    case 'invalid_credentials':
+    case 'UNAUTHORIZED':
+      return 'El correo o la contraseña no son correctos. Revísalos e inténtalo de nuevo.'
+    case 'USER_INACTIVE':
+    case 'Usuario inactivo':
+      return 'Tu usuario está inactivo. Escríbele a administración para reactivarlo.'
+    case 'VALIDATION_ERROR':
+      return 'Revisa los datos: el correo debe ser válido y la contraseña tener al menos 8 caracteres.'
+    case 'RATE_LIMITED':
+      return 'Demasiados intentos. Espera un momento antes de volver a intentarlo.'
+    case 'CRM_UNAVAILABLE':
+      return 'El servidor de acceso no está disponible. Inténtalo de nuevo en un momento.'
+    default:
+      break
+  }
+
+  if (status === 0) {
+    return 'No pudimos conectarnos con el servidor. Revisa tu conexión e inténtalo de nuevo.'
+  }
+
+  if (status === 422) {
+    return 'Revisa los datos: el correo debe ser válido y la contraseña tener al menos 8 caracteres.'
+  }
+
+  if (status === 429) {
+    return 'Demasiados intentos. Espera un momento antes de volver a intentarlo.'
+  }
+
+  if (status >= 500) {
+    return 'El servidor tuvo un problema al responder. Inténtalo de nuevo en un momento.'
+  }
+
+  return 'No pudimos iniciar la sesión. Inténtalo de nuevo.'
+}
+
+/**
  * POST /api/v1/auth/login against Mercurio. Returns the wrapped
  * `{success, data: {token, access_token, ...}}` envelope.
  */
@@ -71,23 +140,38 @@ export async function loginMercurio(payload: {
 }): Promise<MercurioLoginResponse> {
   // We bypass `mercuryApi` here on purpose — at login time the JWT is not
   // yet cached, and the request needs no Authorization header.
-  const resp = await fetch(`${BOT_SESSIONS_API_BASE_URL}/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify(payload),
-  })
-  const body = (await resp.json()) as Partial<MercurioLoginResponse> | { detail?: unknown }
+  let resp: Response
+
+  try {
+    resp = await fetch(`${BOT_SESSIONS_API_BASE_URL}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(payload),
+    })
+  } catch {
+    // The network never answered: that is not a wrong password, and
+    // saying so would send the user looking in the wrong place.
+    throw new LoginError('NETWORK_ERROR', '', 0)
+  }
+
+  let body: (Partial<MercurioLoginResponse> & { detail?: unknown }) | null = null
+
+  try {
+    body = (await resp.json()) as Partial<MercurioLoginResponse> | { detail?: unknown }
+  } catch {
+    body = null
+  }
+
   if (!resp.ok) {
     // Error envelope shape per routers/crm_auth.py: `{detail: {success, error, detail, request_id, _upstream}}`
     const detail =
       typeof body === 'object' && body && 'detail' in body
         ? (body as { detail?: { error?: string; detail?: string; request_id?: string } }).detail
         : undefined
-    const code = detail?.error ?? 'LOGIN_FAILED'
-    const msg = detail?.detail ?? `HTTP ${resp.status}`
-    const reqId = detail?.request_id ?? ''
-    throw new Error(`[${reqId}] ${code}: ${msg}`)
+
+    throw new LoginError(detail?.error ?? 'LOGIN_FAILED', detail?.request_id ?? '', resp.status)
   }
+
   if (
     typeof body !== 'object' ||
     !body ||
@@ -97,8 +181,9 @@ export async function loginMercurio(payload: {
     !body.data ||
     typeof body.data !== 'object'
   ) {
-    throw new Error('Mercurio login: unexpected response shape')
+    throw new LoginError('BAD_RESPONSE', '', resp.status)
   }
+
   return body as MercurioLoginResponse
 }
 

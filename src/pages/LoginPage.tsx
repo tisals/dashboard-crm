@@ -1,14 +1,42 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { AlertCircle } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { loginMercurio, MERCURIO_JWT_STORAGE_KEY } from '../api/mercuryApi'
+import { loginMercurio, LoginError, MERCURIO_JWT_STORAGE_KEY } from '../api/mercuryApi'
+
+/**
+ * What the screen shows when the login fails.
+ *
+ * The sentence is what the person can act on. The reference is what
+ * support needs to find the request in the logs: it is there, but it does
+ * not shout.
+ */
+interface ErrorDePantalla {
+  mensaje: string
+  referencia?: string
+}
+
+function errorDePantalla(err: unknown): ErrorDePantalla {
+  if (err instanceof LoginError) {
+    return {
+      mensaje: err.message,
+      referencia: err.requestId ? `Referencia: ${err.requestId}` : undefined,
+    }
+  }
+
+  if (err instanceof Error) {
+    return { mensaje: err.message }
+  }
+
+  return { mensaje: 'No pudimos iniciar la sesión. Inténtalo de nuevo.' }
+}
 
 export function LoginPage() {
   const navigate = useNavigate()
   const { login: authLogin } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ErrorDePantalla | null>(null)
   const [loading, setLoading] = useState(false)
 
   async function handleSubmit(e: React.FormEvent) {
@@ -24,7 +52,7 @@ export function LoginPage() {
         !response.data.access_token ||
         !response.data.user
       ) {
-        throw new Error('Respuesta inválida del servidor')
+        throw new LoginError('BAD_RESPONSE', '', 200)
       }
       const { access_token, token: sanctumToken, user } = response.data
 
@@ -46,9 +74,7 @@ export function LoginPage() {
 
       navigate('/dashboard', { replace: true })
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : 'Error de conexión'
-      setError(message)
+      setError(errorDePantalla(err))
     } finally {
       setLoading(false)
     }
@@ -66,16 +92,29 @@ export function LoginPage() {
 
         {/* Error */}
         {error && (
-          <div className="mb-4 p-3 bg-red-500/20 border border-red-500/50 rounded-xl text-red-400 text-sm">
-            {error}
+          <div
+            role="alert"
+            aria-live="polite"
+            className="mb-4 p-3 bg-red-500/20 border border-red-500/50 rounded-xl text-red-300 text-sm"
+          >
+            <p className="flex items-start gap-2">
+              <AlertCircle size={16} className="mt-0.5 shrink-0 text-red-400" aria-hidden />
+              <span>{error.mensaje}</span>
+            </p>
+            {error.referencia && (
+              <p className="mt-1.5 pl-6 text-[11px] text-red-300/50">{error.referencia}</p>
+            )}
           </div>
         )}
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm text-slate-400 mb-2">Email</label>
+            <label htmlFor="login-email" className="block text-sm text-slate-400 mb-2">
+              Email
+            </label>
             <input
+              id="login-email"
               type="email"
               value={email}
               onChange={e => setEmail(e.target.value)}
@@ -88,8 +127,11 @@ export function LoginPage() {
           </div>
 
           <div>
-            <label className="block text-sm text-slate-400 mb-2">Contraseña</label>
+            <label htmlFor="login-password" className="block text-sm text-slate-400 mb-2">
+              Contraseña
+            </label>
             <input
+              id="login-password"
               type="password"
               value={password}
               onChange={e => setPassword(e.target.value)}
