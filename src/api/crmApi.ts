@@ -42,6 +42,7 @@ import type {
   FrioPasoPreview,
   FrioCuentaCorreo,
   FrioCuentaCorreoCreate,
+  Paginated,
 } from './types'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8001/api/v1'
@@ -851,13 +852,31 @@ export async function getUserIdentity(userId: number): Promise<UserIdentity> {
 
 // ── Campañas de contacto frío ─────────────────────────────────────────────
 
+/**
+ * A list, no matter how the API wrapped it.
+ *
+ * A GET that the RBAC middleware does not allow answers with an EMPTY
+ * PAGE instead of a 403 (a 200 with `{data: [], total: 0}`), and an
+ * endpoint with permission answers with a plain array. Both are lists,
+ * and treating the second one as the first is what broke this screen.
+ */
+function listaDe<T>(data: T[] | Paginated<T> | null | undefined): T[] {
+  if (Array.isArray(data)) {
+    return data
+  }
+  if (data && Array.isArray(data.data)) {
+    return data.data
+  }
+  return []
+}
+
 /** The campaigns of the cold contact. */
 export async function getFrioCampanias(): Promise<FrioCampania[]> {
-  const { data } = await crmApi.get<ApiResponse<FrioCampania[]>>('/frio/campanias')
+  const { data } = await crmApi.get<ApiResponse<FrioCampania[] | Paginated<FrioCampania>>>('/frio/campanias')
   if (!data.success) {
     throw new Error(data.error ?? 'Error al obtener las campañas')
   }
-  return data.data ?? []
+  return listaDe(data.data)
 }
 
 /** One campaign with its steps, its subscribers and its metrics. */

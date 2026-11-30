@@ -84,6 +84,20 @@ export interface ApiResponse<T> {
   error?: string
 }
 
+/**
+ * The paginated envelope of the API.
+ *
+ * The RBAC middleware answers a GET it does not allow with an EMPTY PAGE
+ * (200, not 403), so an endpoint can answer with a plain array when the
+ * user has the permission and with this envelope when it does not.
+ */
+export interface Paginated<T> {
+  data: T[]
+  total: number
+  current_page: number
+  last_page: number
+}
+
 // ── Entity types ──────────────────────────────────
 
 export interface Entidad {

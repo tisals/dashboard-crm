@@ -120,6 +120,16 @@ export function FrioCampanasPage() {
         {/* Las campañas */}
         <div className="space-y-3">
           {isLoading && <p className="text-slate-400">Cargando campañas…</p>}
+          {!isLoading && (campanias ?? []).length === 0 && (
+            <div className="p-4 rounded-xl border border-slate-700 bg-slate-900/50 text-sm text-slate-400">
+              <p className="text-slate-200 font-medium">No hay campañas que ver.</p>
+              <p className="mt-1">
+                Si la campaña existe pero no aparece, tu usuario no tiene el permiso
+                <code className="mx-1 text-slate-300">frio.campanias.index</code>
+                : el servidor responde con una lista vacía en lugar de un error.
+              </p>
+            </div>
+          )}
           {(campanias ?? []).map((c) => (
             <button
               key={c.id}

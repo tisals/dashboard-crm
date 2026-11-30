@@ -80,6 +80,8 @@ export function LoginPage() {
               value={email}
               onChange={e => setEmail(e.target.value)}
               required
+              autoComplete="username"
+              name="email"
               className="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500"
               placeholder="tu@email.com"
             />
@@ -93,6 +95,8 @@ export function LoginPage() {
               onChange={e => setPassword(e.target.value)}
               required
               minLength={8}
+              autoComplete="current-password"
+              name="password"
               className="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500"
               placeholder="••••••••"
             />
