@@ -195,7 +195,11 @@ export function FrioCampanasPage() {
                     icon={<Users size={14} />}
                     label="Suscriptores"
                     valor={detalle.suscriptores.total}
-                    pie={`${detalle.suscriptores.institucionales} B2B · ${detalle.suscriptores.requieren_autorizacion} con autorización`}
+                    pie={`${n(detalle.suscriptores.institucionales)} B2B${
+                      detalle.suscriptores.con_relacion_previa > 0
+                        ? ` (${n(detalle.suscriptores.con_relacion_previa)} con relación previa)`
+                        : ''
+                    } · ${n(detalle.suscriptores.requieren_autorizacion)} piden autorización`}
                   />
                   {detalle.suscriptores.sin_autoevaluacion > 0 && (
                     <Metrica
@@ -214,13 +218,13 @@ export function FrioCampanasPage() {
                     icon={<Target size={14} />}
                     label="Clics"
                     valor={detalle.eventos.clic}
-                    pie={`${detalle.eventos.apertura} aperturas`}
+                    pie={`${n(detalle.eventos.apertura)} aperturas`}
                   />
                   <Metrica
                     icon={<CircleDot size={14} />}
                     label="Bajas"
                     valor={detalle.eventos.baja}
-                    pie={`${detalle.eventos.respuesta} respuestas`}
+                    pie={`${n(detalle.eventos.respuesta)} respuestas`}
                   />
                 </div>
 
@@ -324,10 +328,15 @@ function Metrica({
         {icon}
         {label}
       </div>
-      <p className="text-xl font-semibold text-slate-100 mt-1">{valor}</p>
+      <p className="text-xl font-semibold text-slate-100 mt-1">{n(valor)}</p>
       {pie && <p className="text-[11px] text-slate-500 mt-0.5">{pie}</p>}
     </div>
   )
+}
+
+/** A count with the thousands separator of the country. */
+function n(valor: number): string {
+  return valor.toLocaleString('es-CO')
 }
 
 /** The copy editor of a step: what the email will say. */
@@ -440,7 +449,27 @@ function EditorPaso({
               <>Vista previa con datos de ejemplo (todavía no hay suscriptores a los que mostrar).</>
             )}
           </p>
+          {preview.placeholders_vacios.length > 0 && (
+            <div className="bg-red-950 border border-red-700 rounded p-2">
+              <p className="text-xs text-red-300 font-semibold">
+                Este mensaje no se puede enviar: faltan datos
+              </p>
+              <p className="text-xs text-red-200">
+                {preview.placeholders_vacios.join(', ')}
+              </p>
+              <p className="text-xs text-red-400 mt-1">
+                El motor lo bloquea y deja el evento registrado en vez de mandar
+                un correo con un hueco.
+              </p>
+            </div>
+          )}
           <p className="text-sm font-semibold text-slate-100">{preview.asunto}</p>
+          {preview.asunto_b && preview.asunto_b !== preview.asunto && (
+            <p className="text-xs text-slate-400">
+              Variante B (la otra mitad de la audiencia):{' '}
+              <span className="text-slate-300">{preview.asunto_b}</span>
+            </p>
+          )}
           {preview.preheader && (
             <p className="text-xs text-slate-400 italic">{preview.preheader}</p>
           )}

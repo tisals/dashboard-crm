@@ -888,7 +888,10 @@ export interface FrioCampaniaDetalle {
   suscriptores: {
     total: number
     institucionales: number
+    personas_naturales: number
     requieren_autorizacion: number
+    /** Companies that really are clients (a real prior relationship). */
+    con_relacion_previa: number
     autorizados: number
     suprimidos: number
     /** The ones the copy cannot be written for (no autoevaluation). */
@@ -906,9 +909,20 @@ export interface FrioCampaniaDetalle {
 /** The copy with the placeholders already resolved. */
 export interface FrioPasoPreview {
   asunto: string
+  /** The subject of variant A, resolved. */
+  asunto_a: string
+  /** The subject of variant B, resolved (the one a part of the audience gets). */
   asunto_b: string
+  /** Which variant this subscriber gets. */
+  variante: string
   preheader: string
   cuerpo: string
+  /**
+   * The placeholders the copy needs and the subscriber does NOT have. A
+   * message with a hole in it does not go out, so the reviewer has to see
+   * them before approving.
+   */
+  placeholders_vacios: string[]
   /** Whose message it is (a real subscriber, or a sample). */
   muestra: {
     real: boolean
