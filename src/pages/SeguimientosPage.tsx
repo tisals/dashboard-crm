@@ -31,6 +31,7 @@ import {
 import type { Seguimiento, SeguimientoTipo, SeguimientoEstado } from '../api/types'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useFiltroEntidad } from '../context/FiltroEntidadContext'
+import { BannerFiltroEntidad } from '../components/BannerFiltroEntidad'
 import { CommonCard } from '../components/CommonCard'
 import { SlidePanel } from '../components/SlidePanel'
 import type { TagItem, MenuItem } from '../components/CommonCard'
@@ -219,6 +220,7 @@ export function SeguimientosPage() {
 
   return (
     <div className="relative space-y-6">
+      <BannerFiltroEntidad />
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

@@ -47,6 +47,7 @@ import {
 } from '../api/crmApi'
 import { useAuth } from '../context/AuthContext'
 import { useFiltroEntidad } from '../context/FiltroEntidadContext'
+import { BannerFiltroEntidad } from '../components/BannerFiltroEntidad'
 import type { Oportunidad, Entidad, DetalleOportunidadBackend, Producto, Usuario, DetalleOportunidadCreate } from '../api/types'
 import type { CRMLayoutContext } from './CRMLayout'
 import { SeguimientoModal } from '../components/SeguimientoModal'
@@ -1451,6 +1452,7 @@ export function CRMPage() {
     <>
     <div className="flex gap-0">
       <div className="flex-1 min-w-0 space-y-6">
+        <BannerFiltroEntidad />
       {/* Header */}
       <div className="flex flex-col md:flex-row md:flex-wrap md:items-center justify-between gap-4">
         <div>

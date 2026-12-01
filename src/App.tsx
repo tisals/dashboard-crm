@@ -4,7 +4,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ThemeProvider } from './context/ThemeContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { FiltroEntidadProvider } from './context/FiltroEntidadContext'
-import { BannerFiltroEntidad } from './components/BannerFiltroEntidad'
 import { Sidebar } from './components/layout/Sidebar'
 import { BottomNav } from './components/layout/BottomNav'
 import { Header } from './components/layout/Header'
@@ -108,8 +107,6 @@ function ProtectedLayout() {
       {/* Contenido principal */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <Header onMenuToggle={() => setMobileMenuOpen(prev => !prev)} mobileMenuOpen={mobileMenuOpen} />
-
-        <BannerFiltroEntidad />
 
         <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 pb-20 md:pb-4">
           <Routes>

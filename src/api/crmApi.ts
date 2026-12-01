@@ -93,7 +93,13 @@ export async function login(payload: { email: string; password: string }) {
 
 // ── Dashboard ────────────────────────────────────
 
-export async function getDashboard(params?: { comercial_id?: number; fecha_inicio?: string; fecha_fin?: string }): Promise<DashboardData> {
+export async function getDashboard(params?: {
+  comercial_id?: number
+  fecha_inicio?: string
+  fecha_fin?: string
+  /** The entity chosen in the header: every number becomes that company's. */
+  entidad_id?: number
+}): Promise<DashboardData> {
   const { data } = await crmApi.get<ApiResponse<DashboardData>>('/dashboard', { params })
   if (!data.success || !data.data) {
     throw new Error(data.error ?? 'Error al obtener dashboard')

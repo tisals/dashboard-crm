@@ -7,6 +7,8 @@ import {
   Target,
 } from 'lucide-react'
 import { getDashboard, getUsuarios } from '../api/crmApi'
+import { useFiltroEntidad } from '../context/FiltroEntidadContext'
+import { BannerFiltroEntidad } from '../components/BannerFiltroEntidad'
 import type { DashboardData } from '../api/types'
 import {
   Bar,
@@ -82,6 +84,7 @@ export function DashboardPage() {
   const [comercialId, setComercialId] = useState<number | undefined>()
   const [fechaInicio, setFechaInicio] = useState(defaultStart)
   const [fechaFin, setFechaFin] = useState(defaultEnd)
+  const filtroEntidad = useFiltroEntidad()
 
   const { data: usuariosData } = useQuery({
     queryKey: ['usuarios'],
@@ -89,7 +92,14 @@ export function DashboardPage() {
   })
   const usuarios = usuariosData?.data?.data ?? []
 
-  const filtros = { comercial_id: comercialId, fecha_inicio: fechaInicio || undefined, fecha_fin: fechaFin || undefined }
+  // The entity filter of the header applies here too: the banner says
+  // "you are seeing only X", so the numbers have to be X's.
+  const filtros = {
+    comercial_id: comercialId,
+    fecha_inicio: fechaInicio || undefined,
+    fecha_fin: fechaFin || undefined,
+    entidad_id: filtroEntidad.entidadId ?? undefined,
+  }
 
   const { data, isLoading, error } = useQuery<DashboardData>({
     queryKey: ['dashboard', filtros],
@@ -166,6 +176,8 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      <BannerFiltroEntidad />
+
       {/* Page title */}
       <div>
         <h1 className="text-2xl font-bold text-slate-50">Dashboard</h1>

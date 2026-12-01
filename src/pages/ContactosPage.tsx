@@ -4,6 +4,7 @@ import { Search, Users, Plus, Pencil, Trash2, Building2, UserPlus, ChevronDown, 
 import { getContactos, getEntidades, createContacto, updateContacto, deleteContacto, getSeguimientos, reasignarContacto } from '../api/crmApi'
 import { useAuth } from '../context/AuthContext'
 import { useFiltroEntidad } from '../context/FiltroEntidadContext'
+import { BannerFiltroEntidad } from '../components/BannerFiltroEntidad'
 import { SlidePanel } from '../components/SlidePanel'
 import { Contacto, Entidad } from '../api/types'
 import { SeguimientoModal } from '../components/SeguimientoModal'
@@ -119,6 +120,7 @@ export function ContactosPage() {
   return (
     <div className="flex gap-0">
       <div className="flex-1 min-w-0 space-y-6">
+      <BannerFiltroEntidad />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
