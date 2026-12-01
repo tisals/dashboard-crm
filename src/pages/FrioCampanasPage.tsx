@@ -45,9 +45,14 @@ export function FrioCampanasPage() {
   })
 
   useEffect(() => {
-    if (campaniaId === null && campanias && campanias.length > 0) {
-      setCampaniaId(campanias[0].id)
+    if (campaniaId !== null || !campanias || campanias.length === 0) {
+      return
     }
+    // The campaign that is RUNNING is the one the reviewer came to see:
+    // opening the screen on a sleeping campaign with eight thousand
+    // subscribers shows zeros where the work is.
+    const activa = campanias.find((c) => c.activa)
+    setCampaniaId((activa ?? campanias[0]).id)
   }, [campanias, campaniaId])
 
   const { data: detalle, isLoading: loadingDetalle } = useQuery({
@@ -281,8 +286,11 @@ export function FrioCampanasPage() {
                             día {p.espera_dias}
                           </span>
                           {p.tipo === 'autorizacion' && (
-                            <span className="text-xs px-2 py-0.5 rounded-full bg-amber-900/60 text-amber-300 border border-amber-800">
-                              pide autorización
+                            <span
+                              className="text-xs px-2 py-0.5 rounded-full bg-amber-900/60 text-amber-300 border border-amber-800"
+                              title="Este paso solo lo reciben las personas naturales: las empresas no necesitan permiso."
+                            >
+                              solo personas naturales
                             </span>
                           )}
                           <span
