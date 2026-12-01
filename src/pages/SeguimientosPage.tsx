@@ -40,7 +40,7 @@ const TIPO_OPTIONS: { value: string; label: string; icon: typeof Phone }[] = [
   { value: '', label: 'Todos', icon: MoreHorizontal },
   { value: 'Llamada', label: 'Llamada', icon: Phone },
   { value: 'Correo', label: 'Correo', icon: Mail },
-  { value: 'Reunion', label: 'ReuniÃ³n', icon: Calendar },
+  { value: 'Reunion', label: 'Reunión', icon: Calendar },
   { value: 'Nota', label: 'Nota', icon: MessageSquare },
   { value: 'Otro', label: 'Otro', icon: MoreHorizontal },
 ]
@@ -95,7 +95,7 @@ export function SeguimientosPage() {
   // Local input state for debounced search (does NOT trigger query per keystroke)
   const [searchInput, setSearchInput] = useState('')
   const debouncedSearch = useDebouncedValue(searchInput, 1000)
-  // Sync debounced value to filters (one-way: debounced â†’ filters)
+  // Sync debounced value to filters (one-way: debounced → filters)
   if (debouncedSearch !== filters.search) {
     setFilters(prev => (prev.search === debouncedSearch ? prev : { ...prev, search: debouncedSearch }))
   }
@@ -153,7 +153,7 @@ export function SeguimientosPage() {
     return sortOrder === 'desc' ? -cmp : cmp
   })
 
-  // Group by estado for the cards view (Agendado â†’ Pendiente â†’ Completado â†’ Cancelado).
+  // Group by estado for the cards view (Agendado → Pendiente → Completado → Cancelado).
   // "Agendado" = Pendiente with fecha > today.
   const grouped = {
     Agendado: sorted.filter(s => s.estado === 'Pendiente' && s.fecha > today),
@@ -195,12 +195,12 @@ export function SeguimientosPage() {
   })
 
   function handleCompletar(id: number) {
-    if (!confirm('Â¿Marcar este seguimiento como completado?')) return
+    if (!confirm('¿Marcar este seguimiento como completado?')) return
     updateMutation.mutate({ id, payload: { estado: 'Completado' } })
   }
 
   function handleEliminar(id: number) {
-    if (!confirm('Â¿Eliminar este seguimiento? Esta acciÃ³n no se puede deshacer.')) return
+    if (!confirm('¿Eliminar este seguimiento? Esta acción no se puede deshacer.')) return
     deleteMutation.mutate(id)
   }
 
@@ -225,7 +225,7 @@ export function SeguimientosPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-50">Seguimientos</h1>
-          <p className="text-slate-400">GestiÃ³n de llamadas, correos, reuniones y notas</p>
+          <p className="text-slate-400">Gestión de llamadas, correos, reuniones y notas</p>
         </div>
         <div className="flex items-center gap-2">
           <Link
@@ -292,11 +292,11 @@ export function SeguimientosPage() {
               className="px-3 py-2.5 bg-slate-900 border border-slate-600 rounded-xl text-slate-400 hover:text-slate-200 text-sm"
               title={sortOrder === 'desc' ? 'Descendente' : 'Ascendente'}
             >
-              {sortOrder === 'desc' ? 'â†“' : 'â†‘'}
+              {sortOrder === 'desc' ? '↓' : '↑'}
             </button>
           </div>
 
-          {/* Search â€” debounced 1s via useDebouncedValue; this input is local */}
+          {/* Search — debounced 1s via useDebouncedValue; this input is local */}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
             <input
@@ -348,7 +348,7 @@ export function SeguimientosPage() {
         </div>
       </div>
 
-      {/* Seguimientos List â€” T-FE-08: cards grouped by estado (Agendado / Pendiente / Completado / Cancelado) */}
+      {/* Seguimientos List — T-FE-08: cards grouped by estado (Agendado / Pendiente / Completado / Cancelado) */}
       <div className="space-y-6">
         {isLoading ? (
           // Loading skeletons (no full page unmount)
@@ -370,8 +370,8 @@ export function SeguimientosPage() {
             <p className="text-slate-400 text-lg font-medium">No se encontraron seguimientos</p>
             <p className="text-slate-500 text-sm mt-1">
               {hasActiveFilters()
-                ? 'ProbÃ¡ ajustando los filtros'
-                : 'CreÃ¡ un nuevo seguimiento para comenzar'}
+                ? 'Probá ajustando los filtros'
+                : 'Creá un nuevo seguimiento para comenzar'}
             </p>
             {hasActiveFilters() && (
               <button
@@ -441,7 +441,7 @@ export function SeguimientosPage() {
                   {`Seguimiento #${viewingSeguimiento.id}`}
                 </h2>
                 <p className="text-sm text-slate-400">
-                  {viewingSeguimiento.tipo} Â· {formatDate(viewingSeguimiento.fecha)}
+                  {viewingSeguimiento.tipo} · {formatDate(viewingSeguimiento.fecha)}
                   {viewingSeguimiento.hora && <span> {viewingSeguimiento.hora}</span>}
                 </p>
               </div>
@@ -570,7 +570,7 @@ export function SeguimientosPage() {
   )
 }
 
-/* â”€â”€ Seguimiento Card Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ── Seguimiento Card Component ─────────────────── */
 
 function SeguimientoRow({
   seguimiento,
@@ -608,7 +608,7 @@ function SeguimientoRow({
   return (
     <CommonCard
       title={`Seguimiento #${seguimiento.id}`}
-      subtitle={`${seguimiento.tipo} Â· ${formatDate(seguimiento.fecha)}${seguimiento.hora ? ' ' + seguimiento.hora : ''}`}
+      subtitle={`${seguimiento.tipo} · ${formatDate(seguimiento.fecha)}${seguimiento.hora ? ' ' + seguimiento.hora : ''}`}
       avatarText={seguimiento.entidad_nombre?.[0] || seguimiento.contacto_nombre?.[0] || 'S'}
       avatarColor={
         seguimiento.estado === 'Completado' ? 'bg-emerald-900/60 text-emerald-400' :
@@ -637,7 +637,7 @@ function SeguimientoRow({
   )
 }
 
-/* â”€â”€ Create Seguimiento Form (inside SlidePanel) â”€â”€ */
+/* ── Create Seguimiento Form (inside SlidePanel) ── */
 
 function CreateSeguimientoForm({
   onClose,
@@ -693,7 +693,7 @@ function CreateSeguimientoForm({
           {([
             { value: 'Llamada' as const, label: 'Llamada', icon: Phone },
             { value: 'Correo' as const, label: 'Correo', icon: Mail },
-            { value: 'Reunion' as const, label: 'ReuniÃ³n', icon: Calendar },
+            { value: 'Reunion' as const, label: 'Reunión', icon: Calendar },
             { value: 'Nota' as const, label: 'Nota', icon: MessageSquare },
           ]).map(({ value, label, icon: Icon }) => (
             <button
@@ -779,7 +779,7 @@ function CreateSeguimientoForm({
           onChange={e => setNotas(e.target.value)}
           required
           rows={4}
-          placeholder="Detalle de la interacciÃ³n..."
+          placeholder="Detalle de la interacción..."
           className="w-full px-4 py-3 bg-slate-900 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500 text-sm"
         />
       </div>
@@ -805,7 +805,7 @@ function CreateSeguimientoForm({
   )
 }
 
-/* â”€â”€ Edit Seguimiento Form (inside SlidePanel) â”€â”€â”€ */
+/* ── Edit Seguimiento Form (inside SlidePanel) ─── */
 
 function EditSeguimientoForm({
   seguimiento,
@@ -880,7 +880,7 @@ function EditSeguimientoForm({
           {([
             { value: 'Llamada' as const, label: 'Llamada', icon: Phone },
             { value: 'Correo' as const, label: 'Correo', icon: Mail },
-            { value: 'Reunion' as const, label: 'ReuniÃ³n', icon: Calendar },
+            { value: 'Reunion' as const, label: 'Reunión', icon: Calendar },
             { value: 'Nota' as const, label: 'Nota', icon: MessageSquare },
           ]).map(({ value, label, icon: Icon }) => (
             <button
@@ -910,7 +910,7 @@ function EditSeguimientoForm({
           onChange={e => setNotas(e.target.value)}
           required
           rows={4}
-          placeholder="Detalle de la interacciÃ³n..."
+          placeholder="Detalle de la interacción..."
           className="w-full px-4 py-3 bg-slate-900 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500 text-sm"
         />
       </div>

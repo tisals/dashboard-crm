@@ -139,7 +139,7 @@ export function Header({ onMenuToggle, mobileMenuOpen }: HeaderProps) {
                   </button>
                   <button className="w-full flex items-center gap-3 px-3 py-2 text-sm text-slate-300 hover:bg-slate-700 rounded-lg transition-colors">
                     <Settings size={16} />
-                    ConfiguraciÃ³n
+                    Configuración
                   </button>
                 </div>
                 <div className="border-t border-slate-700 p-1">
@@ -148,7 +148,7 @@ export function Header({ onMenuToggle, mobileMenuOpen }: HeaderProps) {
                     className="w-full flex items-center gap-3 px-3 py-2 text-sm text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
                   >
                     <LogOut size={16} />
-                    Cerrar sesiÃ³n
+                    Cerrar sesión
                   </button>
                 </div>
               </div>
