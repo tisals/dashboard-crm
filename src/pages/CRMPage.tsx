@@ -38,7 +38,7 @@ import {
   updateDetalleOportunidad,
   deleteDetalleOportunidad,
   getProductos,
-  getMaestros,
+  getContacto,
   getEntidadUsuarios,
   getEntidad,
   deleteOportunidad,
@@ -46,7 +46,8 @@ import {
   bulkMoveOportunidades,
 } from '../api/crmApi'
 import { useAuth } from '../context/AuthContext'
-import type { Oportunidad, OportunidadEstado, Entidad, DetalleOportunidadBackend, Producto, Maestro, Usuario, DetalleOportunidadCreate } from '../api/types'
+import { useFiltroEntidad } from '../context/FiltroEntidadContext'
+import type { Oportunidad, Entidad, DetalleOportunidadBackend, Producto, Usuario, DetalleOportunidadCreate } from '../api/types'
 import type { CRMLayoutContext } from './CRMLayout'
 import { SeguimientoModal } from '../components/SeguimientoModal'
 import { CotizacionEditor } from '../components/CotizacionEditor'
@@ -69,37 +70,6 @@ interface Column {
   id: ColumnId
   label: string
   color: string
-}
-
-// ── Estados desde maestros ──────────────────────────
-function buildColumns(maestrosEstado: Maestro[]): Column[] {
-  const internalEstados: OportunidadEstado[] = ['Borrador', 'Enviada', 'Aceptada', 'Rechazada', 'Ganada', 'Perdida']
-  const colors: Record<string, string> = {
-    Borrador: 'bg-slate-600', Enviada: 'bg-blue-600', Aceptada: 'bg-purple-600',
-    Rechazada: 'bg-red-600', Ganada: 'bg-emerald-600', Perdida: 'bg-gray-600',
-  }
-  // Construir mapa: nombreMaestro → estadoInterno
-  const nameToInternal: Record<string, OportunidadEstado> = {}
-  // Maestros con nombre directo (ej: "Borrador" → "Borrador")
-  for (const est of internalEstados) {
-    nameToInternal[est] = est
-  }
-
-  // Recorrer maestros reales y crear columnas
-  const seen = new Set<OportunidadEstado>()
-  const cols: Column[] = []
-  for (const m of maestrosEstado) {
-    const internal = nameToInternal[m.nombre]
-    if (internal && !seen.has(internal)) {
-      seen.add(internal)
-      cols.push({
-        id: internal,
-        label: m.nombre,
-        color: colors[internal] ?? 'bg-slate-600',
-      })
-    }
-  }
-  return cols
 }
 
 // ── Sortable Card ────────────────────────────────
@@ -747,10 +717,8 @@ export function CRMPage() {
   const [searchParams] = useSearchParams()
   const {
     selectedPipelineId,
-    setSelectedPipelineId,
     pipelines: contextPipelines,
     view,
-    setView,
     createSignal,
   } = useOutletContext<CRMLayoutContext>()
   const [activeId, setActiveId] = useState<number | null>(null)
@@ -761,16 +729,15 @@ export function CRMPage() {
   const [seguimientoContacto, setSeguimientoContacto] = useState<{ id: number; nombre: string } | null>(null)
   const [selectedOppIds, setSelectedOppIds] = useState<Set<number>>(new Set())
   const [showBulkMove, setShowBulkMove] = useState(false)
-  const [bulkTargetEtapaId, setBulkTargetEtapaId] = useState<number | null>(null)
   // Kanban sticky scrollbar: ref to the actual scroll container + a "shim" track
   // that mirrors its scrollLeft. The shim is `sticky bottom-0` so the bar stays
   // visible even when the user scrolls vertically through long kanban cards.
   const kanbanScrollRef = useRef<HTMLDivElement | null>(null)
   const kanbanShimRef = useRef<HTMLDivElement | null>(null)
   const [kanbanMaxScroll, setKanbanMaxScroll] = useState(0)
-  const [kanbanScrollLeft, setKanbanScrollLeft] = useState(0)
   const { user } = useAuth()
   const isAdmin = user?.rol_slug === 'admin' || user?.rol_slug === 'super_admin'
+  const filtroEntidad = useFiltroEntidad()
 
   const [filters, setFilters] = useState({
     search: '',
@@ -923,12 +890,15 @@ export function CRMPage() {
     fetchNextPage,
     error,
   } = useInfiniteQuery({
-    queryKey: ['oportunidades', filters, sortBy, sortOrder],
+    queryKey: ['oportunidades', filters, sortBy, sortOrder, filtroEntidad.entidadId],
     queryFn: async ({ pageParam = 1 }) => {
       const res = await getOportunidades({
         search: filters.search || undefined,
         estado: filters.estado || undefined,
-        entidad_id: filters.entidad_id ? Number(filters.entidad_id) : undefined,
+        // The filter of the header wins over the one of the screen: it is
+        // the one the administrator chose for the WHOLE session.
+        entidad_id:
+          filtroEntidad.entidadId ?? (filters.entidad_id ? Number(filters.entidad_id) : undefined),
         producto_id: filters.producto_id ? Number(filters.producto_id) : undefined,
         fecha_desde: filters.fecha_desde || undefined,
         fecha_hasta: filters.fecha_hasta || undefined,
@@ -1139,7 +1109,6 @@ export function CRMPage() {
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       setSelectedOppIds(new Set())
       setShowBulkMove(false)
-      setBulkTargetEtapaId(null)
     },
   })
 
@@ -1219,8 +1188,8 @@ export function CRMPage() {
       // DELTA-SYNC: detectar líneas que existían en el backend pero fueron removidas localmente
       const lineasIds = new Set(lineas.filter(l => l.id != null).map(l => l.id))
       const deletedIds = detallesData
-        .filter(d => !lineasIds.has(d.id))
-        .map(d => d.id)
+        .filter((d: DetalleOportunidadBackend) => !lineasIds.has(d.id))
+        .map((d: DetalleOportunidadBackend) => d.id)
 
       for (const deletedId of deletedIds) {
         await deleteDetalleOportunidad(deletedId)
@@ -1398,10 +1367,24 @@ export function CRMPage() {
   function handleAddSeguimiento(oportunidadId: number) {
     const oportunidad = oportunidades.find(o => o.id === oportunidadId)
     if (!oportunidad?.contacto_id) return
-    handleOpenSeguimiento(
-      oportunidad.contacto_id,
-      oportunidad.contacto_nombre ?? `Contacto #${oportunidad.contacto_id}`,
-    )
+
+    // The name of the contact is NOT on the opportunity: it is asked for
+    // here, so the modal shows the name and not "Contacto #2621".
+    void getContacto(oportunidad.contacto_id)
+      .then((respuesta) => {
+        const contacto = respuesta?.data
+        const nombre = contacto
+          ? [contacto.nombres, contacto.apellidos].filter(Boolean).join(' ')
+          : ''
+
+        handleOpenSeguimiento(oportunidad.contacto_id!, nombre || `Contacto #${oportunidad.contacto_id}`)
+      })
+      .catch(() =>
+        handleOpenSeguimiento(
+          oportunidad.contacto_id!,
+          `Contacto #${oportunidad.contacto_id}`,
+        ),
+      )
   }
 
   function handleSeguimientoLogged() {
@@ -1571,7 +1554,6 @@ export function CRMPage() {
               ref={kanbanScrollRef}
               onScroll={(e) => {
                 const sl = e.currentTarget.scrollLeft
-                setKanbanScrollLeft(sl)
                 if (kanbanShimRef.current) kanbanShimRef.current.scrollLeft = sl
               }}
               className="kanban-scroll-container flex gap-3 md:gap-4 overflow-x-auto -mx-4 px-4 pt-2 pb-0 min-w-full"
@@ -1613,7 +1595,6 @@ export function CRMPage() {
               onScroll={(e) => {
                 const sl = e.currentTarget.scrollLeft
                 if (kanbanScrollRef.current) kanbanScrollRef.current.scrollLeft = sl
-                setKanbanScrollLeft(sl)
               }}
               className="overflow-x-auto h-1.5 rounded-full bg-slate-800/60 border border-slate-700/60"
               style={{ scrollbarWidth: 'thin', scrollbarColor: '#64748b #1e293b' }}
@@ -2215,7 +2196,7 @@ export function CRMPage() {
         <BulkMoveModal
           selectedCount={selectedOppIds.size}
           pipelines={pipelines}
-          onClose={() => { setShowBulkMove(false); setBulkTargetEtapaId(null) }}
+          onClose={() => { setShowBulkMove(false) }}
           onMove={(targetPipelineEtapaId) => {
             bulkMove.mutate({
               oportunidad_ids: Array.from(selectedOppIds),

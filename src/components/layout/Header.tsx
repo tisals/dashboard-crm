@@ -4,6 +4,7 @@ import { useTheme } from '../../context/ThemeContext'
 import { useNavigate } from 'react-router-dom'
 import { Search, Bell, Sun, Moon, Menu, X, LogOut, User as UserIcon, Settings } from 'lucide-react'
 import { MyAppsWidget } from '../MyAppsWidget'
+import { FiltroEntidadWidget } from '../FiltroEntidadWidget'
 
 interface HeaderProps {
   onMenuToggle?: () => void
@@ -86,6 +87,10 @@ export function Header({ onMenuToggle, mobileMenuOpen }: HeaderProps) {
 
           {/* My Apps (apps the user has access to, transitively) */}
           <MyAppsWidget />
+
+          {/* The entity filter: only for the super administrator, who sees
+              every company and needs to work on one at a time. */}
+          <FiltroEntidadWidget />
 
           {/* Notifications */}
           <div className="relative" ref={notifRef}>

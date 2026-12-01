@@ -20,7 +20,6 @@ import {
   ArrowUp,
   ArrowDown,
   X,
-  Check,
   Loader2,
 } from 'lucide-react'
 

@@ -12,6 +12,8 @@ export interface LineaForm {
   cantidad: number
   vr_unitario: number | ''
   iva: number | ''       // Read-only, inherited from product
+  /** The total the backend already had (subtotal + iva), when it comes from there. */
+  vr_total?: number | null
 }
 
 interface Props {
@@ -22,13 +24,11 @@ interface Props {
 function LineRow({
   line,
   index,
-  total,
   onUpdate,
   onRemove,
 }: {
   line: LineaForm
   index: number
-  total: number
   onUpdate: (field: keyof LineaForm, value: string | number | null) => void
   onRemove: () => void
 }) {
@@ -225,7 +225,6 @@ export function DetalleLineEditor({ lines, onChange }: Props) {
           key={line.id ?? `new-${i}`}
           line={line}
           index={i}
-          total={lines.length}
           onUpdate={(field, value) => updateLine(i, field, value)}
           onRemove={() => removeLine(i)}
         />

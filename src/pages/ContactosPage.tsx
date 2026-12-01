@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tansta
 import { Search, Users, Plus, Pencil, Trash2, Building2, UserPlus, ChevronDown, MessageSquare, Phone, Mail } from 'lucide-react'
 import { getContactos, getEntidades, createContacto, updateContacto, deleteContacto, getSeguimientos, reasignarContacto } from '../api/crmApi'
 import { useAuth } from '../context/AuthContext'
+import { useFiltroEntidad } from '../context/FiltroEntidadContext'
 import { SlidePanel } from '../components/SlidePanel'
 import { Contacto, Entidad } from '../api/types'
 import { SeguimientoModal } from '../components/SeguimientoModal'
@@ -15,6 +16,7 @@ import { showToast } from '../components/Toast'
 export function ContactosPage() {
   const { user } = useAuth()
   const isAdmin = user?.rol_slug === 'admin' || user?.rol_slug === 'super_admin'
+  const filtroEntidad = useFiltroEntidad()
 
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
@@ -41,11 +43,12 @@ export function ContactosPage() {
     hasNextPage,
     fetchNextPage,
   } = useInfiniteQuery({
-    queryKey: ['contactos', search, entidadFilter],
+    queryKey: ['contactos', search, entidadFilter, filtroEntidad.entidadId],
     queryFn: async ({ pageParam = 1 }) => {
       const res = await getContactos({
         search: search || undefined,
-        entidad_id: entidadFilter ?? undefined,
+        // The filter of the header wins over the one of the screen.
+        entidad_id: filtroEntidad.entidadId ?? entidadFilter ?? undefined,
         per_page: PER_PAGE,
         page: pageParam,
       })

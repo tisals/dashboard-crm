@@ -51,6 +51,23 @@ function toNumber(value: number | string): number {
   return typeof value === 'string' ? parseFloat(value) || 0 : value
 }
 
+/**
+ * The value of a tooltip of Recharts.
+ *
+ * It can be a single value or a list of them (when the chart has more
+ * than one series in the same tooltip), and the label of the series
+ * decides what is shown.
+ */
+type ValorDeTooltip = number | string | (string | number)[]
+
+function valorNumerico(value: ValorDeTooltip): number {
+  if (Array.isArray(value)) {
+    return toNumber(value[0] ?? 0)
+  }
+
+  return toNumber(value)
+}
+
 function currency(value: number | string) {
   const num = toNumber(value)
   return `$${num.toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
@@ -226,7 +243,7 @@ export function DashboardPage() {
                 <XAxis dataKey="mes" tick={{ fill: '#94a3b8', fontSize: 12 }} axisLine={{ stroke: '#334155' }} />
                 <YAxis yAxisId="left" tick={{ fill: '#94a3b8', fontSize: 12 }} axisLine={{ stroke: '#334155' }} width={30} />
                 <YAxis yAxisId="right" orientation="right" tick={{ fill: '#94a3b8', fontSize: 12 }} axisLine={{ stroke: '#334155' }} width={60} tickFormatter={v => `$${(v / 1000).toLocaleString('de-DE')}`} />
-                <Tooltip contentStyle={tooltipStyle} formatter={(value, name) => name === 'Ventas' ? [currency(value), name] : [value, name]} labelFormatter={label => label} />
+                <Tooltip contentStyle={tooltipStyle} formatter={(value, name) => name === 'Ventas' ? [currency(valorNumerico(value as ValorDeTooltip)), name] : [value, name]} labelFormatter={label => label} />
                 <Bar yAxisId="left" dataKey="clientes" fill="#8b5cf6" radius={[4, 4, 0, 0]} name="Clientes" />
                 <Line yAxisId="right" type="monotone" dataKey="ventas" stroke="#14b8a6" strokeWidth={2} dot={false} name="Ventas" />
               </ComposedChart>
@@ -244,7 +261,7 @@ export function DashboardPage() {
                 <XAxis dataKey="mes" tick={{ fill: '#94a3b8', fontSize: 12 }} axisLine={{ stroke: '#334155' }} />
                 <YAxis yAxisId="left" tick={{ fill: '#94a3b8', fontSize: 12 }} axisLine={{ stroke: '#334155' }} width={30} />
                 <YAxis yAxisId="right" orientation="right" tick={{ fill: '#94a3b8', fontSize: 12 }} axisLine={{ stroke: '#334155' }} width={65} tickFormatter={v => `$${(v / 1000).toLocaleString('de-DE')}`} />
-                <Tooltip contentStyle={tooltipStyle} formatter={(value, name) => name === 'Monto' ? [currency(value), name] : [value, name]} labelFormatter={label => label} />
+                <Tooltip contentStyle={tooltipStyle} formatter={(value, name) => name === 'Monto' ? [currency(valorNumerico(value as ValorDeTooltip)), name] : [value, name]} labelFormatter={label => label} />
                 <Bar yAxisId="left" dataKey="prospectos" fill="#8b5cf6" radius={[4, 4, 0, 0]} name="Prospectos" />
                 <Line yAxisId="right" type="monotone" dataKey="monto" stroke="#f59e0b" strokeWidth={2} dot={false} name="Monto" />
               </ComposedChart>

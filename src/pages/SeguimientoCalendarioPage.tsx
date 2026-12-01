@@ -155,8 +155,6 @@ export function SeguimientoCalendarioPage() {
   }, [filtered])
 
   const week = buildWeek(currentMonday)
-  const weekStart = fmtDate(week[0])
-  const weekEnd = fmtDate(week[6])
 
   // Count total in this week
   const totalInWeek = week.reduce((acc, d) => {

@@ -479,10 +479,17 @@ export async function getCalendarioUsuario(usuarioId: number, mes: string): Prom
   mes: string
   dias: Record<string, Seguimiento[]>
 }> {
-  const { data } = await crmApi.get<ApiResponse<{ mes: string; dias: Record<string, Seguimiento[]> }>>(
+  const { data } = await crmApi.get<ApiResponse<{ mes: string; dias: Record<string, Seguimiento[]> } | undefined>>(
     `/usuarios/${usuarioId}/calendario`,
     { params: { mes } },
   )
+
+  // The envelope can arrive without the body (the user has no calendar
+  // for that month): the screen shows an empty calendar, not a crash.
+  if (!data.data) {
+    return { mes, dias: {} }
+  }
+
   return data.data
 }
 
