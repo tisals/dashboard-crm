@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useAuth } from './AuthContext'
 
 /**
  * The TENANT the whole CRM is limited to.
@@ -15,6 +16,11 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
  * going", not "what happened to this one company". Filtering by entity
  * is the filter of each screen (the one of the opportunity list, for
  * example), and it is a different thing.
+ *
+ * It is for the SUPER ADMINISTRATOR only. The other roles already work
+ * their own brand: the server applies the scope of the tenant the user is
+ * linked to. A remembered tenant would also EMPTY their screen, because
+ * their brand and the remembered one have nothing in common.
  *
  * It is remembered: whoever works a whole week in one brand does not
  * want to choose it every morning.
@@ -33,6 +39,9 @@ const CLAVE = 'filtro_tenant'
 const FiltroTenantContext = createContext<FiltroTenantValue | null>(null)
 
 export function FiltroTenantProvider({ children }: { children: ReactNode }) {
+  const { role } = useAuth()
+  const esSuperAdmin = role?.slug === 'super_admin'
+
   const [tenantId, setTenantId] = useState<number | null>(() => {
     const guardado = localStorage.getItem(CLAVE)
 
@@ -48,6 +57,16 @@ export function FiltroTenantProvider({ children }: { children: ReactNode }) {
   const [tenantNombre, setTenantNombre] = useState<string | null>(() =>
     localStorage.getItem(CLAVE + '_nombre'),
   )
+
+  // The tenant of somebody who is not the super administrator: the
+  // server knows the scope of his brand, and the remembered one would
+  // filter his screen down to nothing.
+  useEffect(() => {
+    if (!esSuperAdmin && tenantId !== null) {
+      setTenantId(null)
+      setTenantNombre(null)
+    }
+  }, [esSuperAdmin, tenantId])
 
   useEffect(() => {
     if (tenantId === null) {
@@ -66,8 +85,8 @@ export function FiltroTenantProvider({ children }: { children: ReactNode }) {
 
   const valor = useMemo<FiltroTenantValue>(
     () => ({
-      tenantId,
-      tenantNombre,
+      tenantId: esSuperAdmin ? tenantId : null,
+      tenantNombre: esSuperAdmin ? tenantNombre : null,
       setTenant: (id, nombre) => {
         setTenantId(id)
         setTenantNombre(nombre ?? null)
@@ -77,7 +96,7 @@ export function FiltroTenantProvider({ children }: { children: ReactNode }) {
         setTenantNombre(null)
       },
     }),
-    [tenantId, tenantNombre],
+    [tenantId, tenantNombre, esSuperAdmin],
   )
 
   return <FiltroTenantContext.Provider value={valor}>{children}</FiltroTenantContext.Provider>
