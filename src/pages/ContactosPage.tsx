@@ -3,8 +3,8 @@ import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tansta
 import { Search, Users, Plus, Pencil, Trash2, Building2, UserPlus, ChevronDown, MessageSquare, Phone, Mail } from 'lucide-react'
 import { getContactos, getEntidades, createContacto, updateContacto, deleteContacto, getSeguimientos, reasignarContacto } from '../api/crmApi'
 import { useAuth } from '../context/AuthContext'
-import { useFiltroEntidad } from '../context/FiltroEntidadContext'
-import { BannerFiltroEntidad } from '../components/BannerFiltroEntidad'
+import { useFiltroTenant } from '../context/FiltroTenantContext'
+import { BannerFiltroTenant } from '../components/BannerFiltroTenant'
 import { SlidePanel } from '../components/SlidePanel'
 import { Contacto, Entidad } from '../api/types'
 import { SeguimientoModal } from '../components/SeguimientoModal'
@@ -17,7 +17,7 @@ import { showToast } from '../components/Toast'
 export function ContactosPage() {
   const { user } = useAuth()
   const isAdmin = user?.rol_slug === 'admin' || user?.rol_slug === 'super_admin'
-  const filtroEntidad = useFiltroEntidad()
+  const filtroTenant = useFiltroTenant()
 
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
@@ -44,12 +44,13 @@ export function ContactosPage() {
     hasNextPage,
     fetchNextPage,
   } = useInfiniteQuery({
-    queryKey: ['contactos', search, entidadFilter, filtroEntidad.entidadId],
+    queryKey: ['contactos', search, entidadFilter, filtroTenant.tenantId],
     queryFn: async ({ pageParam = 1 }) => {
       const res = await getContactos({
         search: search || undefined,
         // The filter of the header wins over the one of the screen.
-        entidad_id: filtroEntidad.entidadId ?? entidadFilter ?? undefined,
+        tenant_id: filtroTenant.tenantId ?? undefined,
+        entidad_id: entidadFilter ?? undefined,
         per_page: PER_PAGE,
         page: pageParam,
       })
@@ -120,12 +121,12 @@ export function ContactosPage() {
   return (
     <div className="flex gap-0">
       <div className="flex-1 min-w-0 space-y-6">
-      <BannerFiltroEntidad />
+      <BannerFiltroTenant />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-50">Contactos</h1>
-          <p className="text-slate-400">Gestión de contactos por entidad</p>
+          <p className="text-slate-400">GestiÃ³n de contactos por entidad</p>
         </div>
         <button onClick={handleNew}
           className="flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-sm font-medium transition-colors">
@@ -169,7 +170,7 @@ export function ContactosPage() {
         <div className="bg-slate-800 rounded-xl border border-slate-700 p-12 text-center">
           <Users size={48} className="mx-auto text-slate-600 mb-3" />
           <p className="text-slate-400 text-lg font-medium">No se encontraron contactos</p>
-          <p className="text-slate-500 text-sm mt-1">{search || entidadFilter ? 'Probá ajustando los filtros' : 'Creá el primer contacto'}</p>
+          <p className="text-slate-500 text-sm mt-1">{search || entidadFilter ? 'ProbÃ¡ ajustando los filtros' : 'CreÃ¡ el primer contacto'}</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -178,7 +179,7 @@ export function ContactosPage() {
               key={c.id}
               onClick={() => handleView(c)}
               title={`${c.nombres} ${c.apellidos ?? ''}`.trim()}
-              subtitle={c.cargo ? `${c.cargo}${c.area ? ` · ${c.area}` : ''}` : undefined}
+              subtitle={c.cargo ? `${c.cargo}${c.area ? ` Â· ${c.area}` : ''}` : undefined}
               avatarText={`${(c.nombres ?? '').charAt(0)}${(c.apellidos ?? '').charAt(0)}`.toUpperCase() || '?'}
               avatarColor="bg-teal-700/50 text-teal-400"
               info1={c.email_contacto ? { icon: <Mail size={12} />, text: c.email_contacto } : undefined}
@@ -222,7 +223,7 @@ export function ContactosPage() {
         </div>
       )}
 
-      {/* Cargar más */}
+      {/* Cargar mÃ¡s */}
       {!isLoading && contactos.length > 0 && hasNextPage && (
         <div className="flex justify-center">
           <button
@@ -234,7 +235,7 @@ export function ContactosPage() {
               'Cargando...'
             ) : (
               <>
-                Cargar más
+                Cargar mÃ¡s
                 <ChevronDown size={16} />
               </>
             )}
@@ -296,10 +297,10 @@ export function ContactosPage() {
         message={
           contactToDelete ? (
             <>
-              ¿Eliminar a <strong className="text-slate-100">{contactToDelete.nombres} {contactToDelete.apellidos}</strong>?
+              Â¿Eliminar a <strong className="text-slate-100">{contactToDelete.nombres} {contactToDelete.apellidos}</strong>?
               <br />
               <span className="text-slate-400 text-xs">
-                Esta acción mueve el contacto a la papelera. No se borrará permanentemente.
+                Esta acciÃ³n mueve el contacto a la papelera. No se borrarÃ¡ permanentemente.
               </span>
             </>
           ) : null
@@ -313,7 +314,7 @@ export function ContactosPage() {
       </div>
   )
 }
-// ── Form Panel ───────────────────────────────────────────────────
+// â”€â”€ Form Panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function ContactoFormPanel({ open, onClose, contacto, onSubmit, onReasignar, isLoading }: {
   open: boolean; onClose: () => void; contacto: Contacto | null;
@@ -425,12 +426,12 @@ function ContactoFormPanel({ open, onClose, contacto, onSubmit, onReasignar, isL
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-slate-400 mb-1">Teléfono</label>
+              <label className="block text-xs text-slate-400 mb-1">TelÃ©fono</label>
               <input value={form.tel_contacto} onChange={e => setForm({ ...form, tel_contacto: e.target.value })}
                 className="w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-slate-200 text-sm focus:outline-none focus:border-teal-500" />
             </div>
             <div>
-              <label className="block text-xs text-slate-400 mb-1">Móvil</label>
+              <label className="block text-xs text-slate-400 mb-1">MÃ³vil</label>
               <input value={form.movil} onChange={e => setForm({ ...form, movil: e.target.value })}
                 className="w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-slate-200 text-sm focus:outline-none focus:border-teal-500" />
             </div>
@@ -443,7 +444,7 @@ function ContactoFormPanel({ open, onClose, contacto, onSubmit, onReasignar, isL
                 className="w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-slate-200 text-sm focus:outline-none focus:border-teal-500" />
             </div>
             <div>
-              <label className="block text-xs text-slate-400 mb-1">Área</label>
+              <label className="block text-xs text-slate-400 mb-1">Ãrea</label>
               <input value={form.area} onChange={e => setForm({ ...form, area: e.target.value })}
                 className="w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-slate-200 text-sm focus:outline-none focus:border-teal-500" />
             </div>
@@ -482,7 +483,7 @@ function ContactoFormPanel({ open, onClose, contacto, onSubmit, onReasignar, isL
               <p className="text-xs text-slate-400">{conflictData.email_contacto}</p>
             </div>
             <p className="text-sm text-slate-400 mb-4">
-              ¿Deseás <span className="text-teal-400 font-medium">fusionar</span> los contactos? Los seguimientos y oportunidades del contacto existente se transferirán al actual.
+              Â¿DeseÃ¡s <span className="text-teal-400 font-medium">fusionar</span> los contactos? Los seguimientos y oportunidades del contacto existente se transferirÃ¡n al actual.
             </p>
             <div className="flex gap-3">
               <button onClick={() => { setShowConflictDialog(false); setConflictData(null); setPendingEntityId(null) }}
@@ -492,7 +493,7 @@ function ContactoFormPanel({ open, onClose, contacto, onSubmit, onReasignar, isL
               <button onClick={handleMergeConfirm}
                 disabled={isLoading}
                 className="flex-1 px-4 py-2.5 bg-teal-600 hover:bg-teal-500 disabled:bg-teal-800 text-white rounded-xl text-sm font-medium transition-colors">
-                {isLoading ? 'Fusionando...' : 'Sí, fusionar'}
+                {isLoading ? 'Fusionando...' : 'SÃ­, fusionar'}
               </button>
             </div>
           </div>
@@ -502,7 +503,7 @@ function ContactoFormPanel({ open, onClose, contacto, onSubmit, onReasignar, isL
   )
 }
 
-// ── Detail Panel (30% width) ─────────────────────────────────────
+// â”€â”€ Detail Panel (30% width) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function ContactoDetailPanel({ open, onClose, contacto, entidades, onEdit, onSeguimiento }: {
   open: boolean; onClose: () => void; contacto: Contacto; entidades: Entidad[]; onEdit: () => void; onSeguimiento: () => void
@@ -530,7 +531,7 @@ function ContactoDetailPanel({ open, onClose, contacto, entidades, onEdit, onSeg
           </div>
           <div>
             <h2 className="text-lg font-semibold text-slate-100">{contacto.nombres}{contacto.apellidos ? ` ${contacto.apellidos}` : ''}</h2>
-            {contacto.cargo && <p className="text-sm text-slate-400">{contacto.cargo}{contacto.area ? ` · ${contacto.area}` : ''}</p>}
+            {contacto.cargo && <p className="text-sm text-slate-400">{contacto.cargo}{contacto.area ? ` Â· ${contacto.area}` : ''}</p>}
           </div>
         </div>
 
@@ -544,13 +545,13 @@ function ContactoDetailPanel({ open, onClose, contacto, entidades, onEdit, onSeg
           )}
           {contacto.movil && (
             <div className="flex items-center gap-2 text-slate-300 bg-slate-900 rounded-lg px-3 py-2">
-              <span className="text-slate-500 text-xs w-20">Móvil</span>
+              <span className="text-slate-500 text-xs w-20">MÃ³vil</span>
               <span>{contacto.movil}</span>
             </div>
           )}
           {contacto.tel_contacto && (
             <div className="flex items-center gap-2 text-slate-300 bg-slate-900 rounded-lg px-3 py-2">
-              <span className="text-slate-500 text-xs w-20">Teléfono</span>
+              <span className="text-slate-500 text-xs w-20">TelÃ©fono</span>
               <span>{contacto.tel_contacto}</span>
             </div>
           )}

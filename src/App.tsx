@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ThemeProvider } from './context/ThemeContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
-import { FiltroEntidadProvider } from './context/FiltroEntidadContext'
+import { FiltroTenantProvider } from './context/FiltroTenantContext'
 import { Sidebar } from './components/layout/Sidebar'
 import { BottomNav } from './components/layout/BottomNav'
 import { Header } from './components/layout/Header'
@@ -50,7 +50,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <AuthProvider>
-          <FiltroEntidadProvider>
+          <FiltroTenantProvider>
             <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
               <Routes>
                 {/* Public routes */}
@@ -63,7 +63,7 @@ function App() {
               </Routes>
               <ToastContainer />
             </BrowserRouter>
-          </FiltroEntidadProvider>
+          </FiltroTenantProvider>
         </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>

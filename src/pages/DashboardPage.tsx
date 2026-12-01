@@ -7,8 +7,8 @@ import {
   Target,
 } from 'lucide-react'
 import { getDashboard, getUsuarios } from '../api/crmApi'
-import { useFiltroEntidad } from '../context/FiltroEntidadContext'
-import { BannerFiltroEntidad } from '../components/BannerFiltroEntidad'
+import { useFiltroTenant } from '../context/FiltroTenantContext'
+import { BannerFiltroTenant } from '../components/BannerFiltroTenant'
 import type { DashboardData } from '../api/types'
 import {
   Bar,
@@ -27,10 +27,10 @@ const defaultStart = `${now.getFullYear()}-01-01`;
 const defaultEnd = now.toISOString().split('T')[0];
 
 const ACTIVITY_ICONS: Record<string, string> = {
-  llamada: '📞',
-  email: '📧',
-  reunion: '📅',
-  nota: '📝',
+  llamada: 'Ã°Å¸â€œÅ¾',
+  email: 'Ã°Å¸â€œÂ§',
+  reunion: 'Ã°Å¸â€œâ€¦',
+  nota: 'Ã°Å¸â€œÂ',
 }
 
 function timeAgo(dateStr: string) {
@@ -84,7 +84,7 @@ export function DashboardPage() {
   const [comercialId, setComercialId] = useState<number | undefined>()
   const [fechaInicio, setFechaInicio] = useState(defaultStart)
   const [fechaFin, setFechaFin] = useState(defaultEnd)
-  const filtroEntidad = useFiltroEntidad()
+  const filtroTenant = useFiltroTenant()
 
   const { data: usuariosData } = useQuery({
     queryKey: ['usuarios'],
@@ -98,7 +98,7 @@ export function DashboardPage() {
     comercial_id: comercialId,
     fecha_inicio: fechaInicio || undefined,
     fecha_fin: fechaFin || undefined,
-    entidad_id: filtroEntidad.entidadId ?? undefined,
+    tenant_id: filtroTenant.tenantId ?? undefined,
   }
 
   const { data, isLoading, error } = useQuery<DashboardData>({
@@ -144,7 +144,7 @@ export function DashboardPage() {
   if (error || !data) {
     return (
       <div className="p-6 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400">
-        Error al cargar dashboard. Revisa la conexión con el API.
+        Error al cargar dashboard. Revisa la conexiÃƒÂ³n con el API.
       </div>
     )
   }
@@ -158,7 +158,7 @@ export function DashboardPage() {
       icon: Users,
     },
     {
-      label: 'Tasa Conversión',
+      label: 'Tasa ConversiÃƒÂ³n',
       value: `${prospectos.tasa_conversion}%`,
       icon: TrendingUp,
     },
@@ -176,7 +176,7 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <BannerFiltroEntidad />
+      <BannerFiltroTenant />
 
       {/* Page title */}
       <div>
@@ -226,6 +226,21 @@ export function DashboardPage() {
           </button>
         )}
       </div>
+
+      {/* The company exists but has nothing recorded: saying it is the
+          difference between "it is empty" and "the filter is broken". */}
+      {data?._sin_actividad && (
+        <div className="p-5 rounded-xl border border-slate-700 bg-slate-800/60">
+          <p className="text-slate-200 font-medium">
+            {filtroTenant.tenantNombre ?? 'Esta marca'} no tiene actividad registrada en el CRM.
+          </p>
+          <p className="text-sm text-slate-400 mt-1">
+            Sin oportunidades, sin contactos y sin seguimientos: los ceros de arriba son los
+            reales. Si esperabas ver algo, es posible que sea una de las marcas de la casa
+            (no son clientes) o que la empresa todavia no tenga movimiento.
+          </p>
+        </div>
+      )}
 
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -297,7 +312,7 @@ export function DashboardPage() {
                   <div className="flex justify-between text-sm mb-1">
                     <span className="text-slate-300 capitalize">{item.estado}</span>
                     <span className="text-slate-400">
-                      {item.total} · {formatCurrency(item.monto)}
+                      {item.total} Ã‚Â· {formatCurrency(item.monto)}
                     </span>
                   </div>
                   <div className="h-2 bg-slate-700 rounded-full overflow-hidden">
@@ -327,7 +342,7 @@ export function DashboardPage() {
                   <div className="flex justify-between text-sm mb-1">
                     <span className="text-slate-300 font-medium">{c.nombre}</span>
                     <span className="text-slate-400">
-                      {c.oportunidades_count} opps · {currency(c.total_ventas)}
+                      {c.oportunidades_count} opps Ã‚Â· {currency(c.total_ventas)}
                     </span>
                   </div>
                   <div className="h-2 bg-slate-700 rounded-full overflow-hidden">
@@ -358,16 +373,16 @@ export function DashboardPage() {
               key={activity.id}
               className="flex items-center gap-3 p-3 bg-slate-700/50 rounded-xl"
             >
-              <span className="text-lg">{ACTIVITY_ICONS[activity.tipo] ?? '📌'}</span>
+              <span className="text-lg">{ACTIVITY_ICONS[activity.tipo] ?? 'Ã°Å¸â€œÅ’'}</span>
               <div className="flex-1 min-w-0">
                 <p className="text-slate-200 text-sm truncate">
                   {activity.notas ?? `${activity.tipo}`}
                   {activity.oportunidad_codigo && (
-                    <span className="text-teal-400 ml-1">— {activity.oportunidad_codigo}</span>
+                    <span className="text-teal-400 ml-1">Ã¢â‚¬â€ {activity.oportunidad_codigo}</span>
                   )}
                 </p>
                 <p className="text-slate-500 text-xs">
-                  {activity.autor ?? 'Sistema'} · {timeAgo(activity.fecha)}
+                  {activity.autor ?? 'Sistema'} Ã‚Â· {timeAgo(activity.fecha)}
                 </p>
               </div>
             </div>

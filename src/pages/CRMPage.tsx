@@ -46,8 +46,8 @@ import {
   bulkMoveOportunidades,
 } from '../api/crmApi'
 import { useAuth } from '../context/AuthContext'
-import { useFiltroEntidad } from '../context/FiltroEntidadContext'
-import { BannerFiltroEntidad } from '../components/BannerFiltroEntidad'
+import { useFiltroTenant } from '../context/FiltroTenantContext'
+import { BannerFiltroTenant } from '../components/BannerFiltroTenant'
 import type { Oportunidad, Entidad, DetalleOportunidadBackend, Producto, Usuario, DetalleOportunidadCreate } from '../api/types'
 import type { CRMLayoutContext } from './CRMLayout'
 import { SeguimientoModal } from '../components/SeguimientoModal'
@@ -60,10 +60,10 @@ import { SendQuoteModal } from '../components/SendQuoteModal'
 import { EntidadSearchSelect } from '../components/EntidadSearchSelect'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 
-// ── Display mapping: maestros name → internal estado string ──
+// â”€â”€ Display mapping: maestros name â†’ internal estado string â”€â”€
 
 
-// ── Types ────────────────────────────────────────
+// â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 type ColumnId = string
 
@@ -73,7 +73,7 @@ interface Column {
   color: string
 }
 
-// ── Sortable Card ────────────────────────────────
+// â”€â”€ Sortable Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function OportunidadCard({
   oportunidad,
@@ -214,7 +214,7 @@ function OportunidadCard({
             },
             {
               icon: <Copy size={14} />,
-              label: 'Nueva Versión',
+              label: 'Nueva VersiÃ³n',
               onClick: () => onVersionar(oportunidad.id)
             },
             ...(onDelete ? [{
@@ -230,7 +230,7 @@ function OportunidadCard({
   )
 }
 
-// ── Kanban Column ────────────────────────────────
+// â”€â”€ Kanban Column â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function KanbanColumn({
   column,
@@ -266,7 +266,7 @@ function KanbanColumn({
           <span>{oportunidades.length}</span>
           {totalMonto > 0 && (
             <>
-              <span>·</span>
+              <span>Â·</span>
               <span>${totalMonto.toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
             </>
           )}
@@ -300,7 +300,7 @@ function KanbanColumn({
   )
 }
 
-// ── Filter Bar ──────────────────────────────────
+// â”€â”€ Filter Bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 interface FilterBarProps {
   filters: {
@@ -344,12 +344,12 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-      {/* Search / Código */}
+      {/* Search / CÃ³digo */}
       <div className="relative">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" style={{ top: '50%' }} />
         <input
           type="text"
-          placeholder="Buscar por código o cliente..."
+          placeholder="Buscar por cÃ³digo o cliente..."
           value={inputSearch ?? filters.search}
           onChange={e => {
             if (onSearchChange) onSearchChange(e.target.value)
@@ -381,7 +381,7 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
             {filters.entidad_id && entidadName ? entidadName : 'Todas las entidades'}
           </span>
           {filters.entidad_id && (
-            <span onClick={e => { e.stopPropagation(); clearEntidad() }} className="text-slate-400 hover:text-slate-200">×</span>
+            <span onClick={e => { e.stopPropagation(); clearEntidad() }} className="text-slate-400 hover:text-slate-200">Ã—</span>
           )}
         </button>
         {showEntidadSearch && (
@@ -446,7 +446,7 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
   )
 })
 
-// ── Create Modal ────────────────────────────────
+// â”€â”€ Create Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function NuevaOportunidadModal({
   onClose,
@@ -487,7 +487,7 @@ function NuevaOportunidadModal({
 
   function selectEntidad(ent: Entidad) {
     setEntidadId(ent.id)
-    setEntidadNombre(`${ent.nombre} — ${ent.identificacion ?? 'Sin NIT'}`)
+    setEntidadNombre(`${ent.nombre} â€” ${ent.identificacion ?? 'Sin NIT'}`)
     setEntidadSearch('')
     setEntidadResults([])
   }
@@ -518,7 +518,7 @@ function NuevaOportunidadModal({
         setError(res.error ?? 'Error al crear')
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Error de conexión')
+      setError(err instanceof Error ? err.message : 'Error de conexiÃ³n')
     } finally {
       setLoading(false)
     }
@@ -546,7 +546,7 @@ function NuevaOportunidadModal({
             <div className="relative">
               <input
                 type="text"
-                placeholder="Buscar por nombre o NIT…"
+                placeholder="Buscar por nombre o NITâ€¦"
                 value={entidadSearch}
                 onChange={e => searchEntidad(e.target.value)}
                 autoFocus
@@ -567,13 +567,13 @@ function NuevaOportunidadModal({
                       className="w-full text-left px-4 py-3 hover:bg-slate-700 text-slate-200 text-sm border-b border-slate-700 last:border-b-0 transition-colors"
                     >
                       <span className="font-medium">{ent.nombre}</span>
-                      <span className="text-slate-400 text-xs ml-2">{ent.identificacion ?? '—'}</span>
+                      <span className="text-slate-400 text-xs ml-2">{ent.identificacion ?? 'â€”'}</span>
                     </button>
                   ))}
                 </div>
               )}
               {entidadSearch && !searching && entidadResults.length === 0 && (
-                <p className="mt-1 text-xs text-slate-500">Sin resultados. Verificá que el nombre o NIT esté bien escrito.</p>
+                <p className="mt-1 text-xs text-slate-500">Sin resultados. VerificÃ¡ que el nombre o NIT estÃ© bien escrito.</p>
               )}
             </div>
           )}
@@ -627,7 +627,7 @@ function NuevaOportunidadModal({
   )
 }
 
-// ── Bulk Move Modal ──────────────────────────────
+// â”€â”€ Bulk Move Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function BulkMoveModal({
   selectedCount,
@@ -654,7 +654,7 @@ function BulkMoveModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={onClose}>
       <div className="bg-slate-800 rounded-xl border border-slate-700 p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
         <h3 className="text-lg font-bold text-slate-200 mb-2">Mover {selectedCount} oportunidad{selectedCount !== 1 ? 'es' : ''}</h3>
-        <p className="text-sm text-slate-400 mb-4">Seleccioná el pipeline y la etapa de destino</p>
+        <p className="text-sm text-slate-400 mb-4">SeleccionÃ¡ el pipeline y la etapa de destino</p>
 
         <div className="space-y-4">
           <div>
@@ -711,7 +711,7 @@ function BulkMoveModal({
   )
 }
 
-// ── Main Page ────────────────────────────────────
+// â”€â”€ Main Page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export function CRMPage() {
   const queryClient = useQueryClient()
@@ -738,7 +738,7 @@ export function CRMPage() {
   const [kanbanMaxScroll, setKanbanMaxScroll] = useState(0)
   const { user } = useAuth()
   const isAdmin = user?.rol_slug === 'admin' || user?.rol_slug === 'super_admin'
-  const filtroEntidad = useFiltroEntidad()
+  const filtroTenant = useFiltroTenant()
 
   const [filters, setFilters] = useState({
     search: '',
@@ -891,15 +891,15 @@ export function CRMPage() {
     fetchNextPage,
     error,
   } = useInfiniteQuery({
-    queryKey: ['oportunidades', filters, sortBy, sortOrder, filtroEntidad.entidadId],
+    queryKey: ['oportunidades', filters, sortBy, sortOrder, filtroTenant.tenantId],
     queryFn: async ({ pageParam = 1 }) => {
       const res = await getOportunidades({
         search: filters.search || undefined,
         estado: filters.estado || undefined,
-        // The filter of the header wins over the one of the screen: it is
-        // the one the administrator chose for the WHOLE session.
-        entidad_id:
-          filtroEntidad.entidadId ?? (filters.entidad_id ? Number(filters.entidad_id) : undefined),
+        // The filter of the header is by brand; the one of the screen is
+        // a company, and it is a different thing.
+        tenant_id: filtroTenant.tenantId ?? undefined,
+        entidad_id: filters.entidad_id ? Number(filters.entidad_id) : undefined,
         producto_id: filters.producto_id ? Number(filters.producto_id) : undefined,
         fecha_desde: filters.fecha_desde || undefined,
         fecha_hasta: filters.fecha_hasta || undefined,
@@ -1053,7 +1053,7 @@ export function CRMPage() {
   })
 
   function handleDeleteOportunidad(id: number) {
-    if (window.confirm('¿Estás seguro de eliminar esta oportunidad?')) {
+    if (window.confirm('Â¿EstÃ¡s seguro de eliminar esta oportunidad?')) {
       deleteOportunidadMut.mutate(id)
     }
   }
@@ -1077,7 +1077,7 @@ export function CRMPage() {
     },
   })
 
-  // Reasignar la entidad de la oportunidad (botón "Cambiar entidad" del sidebar)
+  // Reasignar la entidad de la oportunidad (botÃ³n "Cambiar entidad" del sidebar)
   const cambiarEntidad = useMutation({
     mutationFn: ({ id, entidad_id }: { id: number; entidad_id: number }) =>
       updateOportunidad(id, { entidad_id }),
@@ -1116,7 +1116,7 @@ export function CRMPage() {
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set())
 
-  // ── Seguimiento rápido ─────────────────────────
+  // â”€â”€ Seguimiento rÃ¡pido â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [quickSegTipo, setQuickSegTipo] = useState('Llamada')
   const [quickSegTexto, setQuickSegTexto] = useState('')
   const [quickSegFecha, setQuickSegFecha] = useState(new Date().toISOString().slice(0, 10))
@@ -1146,7 +1146,7 @@ export function CRMPage() {
     })
   }
 
-  // ── Líneas de detalle ───────────────────────────
+  // â”€â”€ LÃ­neas de detalle â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   const { data: detallesRes, isLoading: loadingDetalles } = useQuery({
     queryKey: ['detalles', selectedOportunidadId],
@@ -1186,7 +1186,7 @@ export function CRMPage() {
     setLineasError(null)
     setLineasSuccess(false)
     try {
-      // DELTA-SYNC: detectar líneas que existían en el backend pero fueron removidas localmente
+      // DELTA-SYNC: detectar lÃ­neas que existÃ­an en el backend pero fueron removidas localmente
       const lineasIds = new Set(lineas.filter(l => l.id != null).map(l => l.id))
       const deletedIds = detallesData
         .filter((d: DetalleOportunidadBackend) => !lineasIds.has(d.id))
@@ -1198,7 +1198,7 @@ export function CRMPage() {
 
       const validLines = lineas.filter(l => l.producto_id)
       if (validLines.length === 0 && deletedIds.length === 0) {
-        setLineasError('Agregá al menos un producto a las líneas.')
+        setLineasError('AgregÃ¡ al menos un producto a las lÃ­neas.')
         return
       }
       for (const line of validLines) {
@@ -1209,8 +1209,8 @@ export function CRMPage() {
           cantidad: line.cantidad,
           vr_unitario: line.vr_unitario === '' ? 0 : Number(line.vr_unitario),
         }
-        // IVA se excluye del payload — el backend lo recalcula desde el producto
-        // para evitar colisión porcentaje vs monto calculado
+        // IVA se excluye del payload â€” el backend lo recalcula desde el producto
+        // para evitar colisiÃ³n porcentaje vs monto calculado
         if (line.id) {
           await updateDetalleOportunidad(line.id, payload)
         } else {
@@ -1225,7 +1225,7 @@ export function CRMPage() {
     } catch (err: unknown) {
       const msg = err instanceof Error && 'response' in err
         ? (err as any).response?.data?.error ?? 'Error del servidor'
-        : err instanceof Error ? err.message : 'Error al guardar líneas'
+        : err instanceof Error ? err.message : 'Error al guardar lÃ­neas'
       setLineasError(msg)
     } finally {
       setLineasSaving(false)
@@ -1250,7 +1250,7 @@ export function CRMPage() {
     queryFn: () => getOportunidad(selectedOportunidadId!),
     enabled: !!selectedOportunidadId,
   })
-  // Unwrap API response: {success, data} → data itself
+  // Unwrap API response: {success, data} â†’ data itself
   const selectedOpp: Oportunidad | null = selectedOppRaw?.data ?? null
 
   const { data: contactosData } = useQuery({
@@ -1312,13 +1312,13 @@ export function CRMPage() {
       if (col) targetColumnId = col.id
     }
 
-    // If over is a card (number ID) — find which column that card belongs to
+    // If over is a card (number ID) â€” find which column that card belongs to
     if (!targetColumnId && typeof overId === 'number') {
       const col = columns.find(c => byEstado[c.id]?.some(o => o.id === overId))
       if (col) targetColumnId = col.id
     }
 
-    // If over is the same card (dropped on itself) — find which column IT belongs to
+    // If over is the same card (dropped on itself) â€” find which column IT belongs to
     if (!targetColumnId && overId === active.id) {
       const col = columns.find(c => byEstado[c.id]?.some(o => o.id === active.id))
       if (col) targetColumnId = col.id
@@ -1452,7 +1452,7 @@ export function CRMPage() {
     <>
     <div className="flex gap-0">
       <div className="flex-1 min-w-0 space-y-6">
-        <BannerFiltroEntidad />
+        <BannerFiltroTenant />
       {/* Header */}
       <div className="flex flex-col md:flex-row md:flex-wrap md:items-center justify-between gap-4">
         <div>
@@ -1460,7 +1460,7 @@ export function CRMPage() {
           <p className="text-slate-400">{totalOpps} oportunidades</p>
         </div>
         <div className="flex items-center gap-3">
-          {/* Empty — view toggle and create button are now in CRMLayout nav */}
+          {/* Empty â€” view toggle and create button are now in CRMLayout nav */}
         </div>
       </div>
 
@@ -1474,7 +1474,7 @@ export function CRMPage() {
         onSearchChange={setSearchInput}
       />
 
-      {/* Active filter chip — shown when arriving from a deep link like
+      {/* Active filter chip â€” shown when arriving from a deep link like
           /crm?entidad_id=X (e.g. user clicked an oportunidad from DirectorioPage) */}
       {filterEntidadId !== null && (
         <div className="flex items-center gap-2 px-4 py-2.5 bg-teal-900/20 border border-teal-700/40 rounded-xl">
@@ -1612,7 +1612,7 @@ export function CRMPage() {
           </div>
         </>
       ) : (
-         /* ── List View ── */
+         /* â”€â”€ List View â”€â”€ */
         <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden overflow-x-auto">
           <table className="w-full text-sm min-w-[700px]">
             <thead>
@@ -1626,7 +1626,7 @@ export function CRMPage() {
                   />
                 </th>
                 <th className="text-left px-4 py-3 text-slate-400 font-medium cursor-pointer hover:text-slate-200 select-none" onClick={() => toggleSort('codigo')}>
-                  Código{sortIndicator('codigo')}
+                  CÃ³digo{sortIndicator('codigo')}
                 </th>
                 <th className="text-left px-4 py-3 text-slate-400 font-medium cursor-pointer hover:text-slate-200 select-none" onClick={() => toggleSort('entidad')}>
                   Cliente{sortIndicator('entidad')}
@@ -1670,20 +1670,20 @@ export function CRMPage() {
                   </td>
                   <td className="px-4 py-3 font-medium text-slate-200">{op.codigo}</td>
                   <td className="px-4 py-3 text-slate-400">{op.entidad_nombre ?? `#${op.entidad_id}`}</td>
-                  <td className="px-4 py-3 text-slate-400">{pipelines.find(p => p.id === (op as any).pipeline_id)?.nombre ?? '—'}</td>
-                  <td className="px-4 py-3 text-slate-500 text-xs">{op.entidad_identificacion ?? '—'}</td>
-                  <td className="px-4 py-3 text-slate-500 text-xs">{op.fecha ? new Date(op.fecha).toLocaleDateString('es-ES') : '—'}</td>
+                  <td className="px-4 py-3 text-slate-400">{pipelines.find(p => p.id === (op as any).pipeline_id)?.nombre ?? 'â€”'}</td>
+                  <td className="px-4 py-3 text-slate-500 text-xs">{op.entidad_identificacion ?? 'â€”'}</td>
+                  <td className="px-4 py-3 text-slate-500 text-xs">{op.fecha ? new Date(op.fecha).toLocaleDateString('es-ES') : 'â€”'}</td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1">
                       {tags.slice(0, 2).map((t: string, i: number) => (
                         <span key={i} className="px-1.5 py-0.5 bg-slate-700 rounded text-[10px] text-slate-300">{t}</span>
                       ))}
                       {tags.length > 2 && <span className="text-[10px] text-slate-500">+{tags.length - 2}</span>}
-                      {tags.length === 0 && <span className="text-[10px] text-slate-500">—</span>}
+                      {tags.length === 0 && <span className="text-[10px] text-slate-500">â€”</span>}
                     </div>
                   </td>
                   <td className="px-4 py-3 text-teal-400">
-                    {op.valor != null && op.valor > 0 ? `$${Number(op.valor).toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}` : '—'}
+                    {op.valor != null && op.valor > 0 ? `$${Number(op.valor).toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}` : 'â€”'}
                   </td>
                   <td className="px-4 py-3">
                     <span className={`px-2 py-1 rounded-lg text-xs font-medium ${
@@ -1733,7 +1733,7 @@ export function CRMPage() {
         </div>
       )}
 
-      {/* Cargar más */}
+      {/* Cargar mÃ¡s */}
       {!isLoading && oportunidades.length > 0 && hasNextPage && (
         <div className="flex justify-center mt-6">
           <button
@@ -1745,7 +1745,7 @@ export function CRMPage() {
               'Cargando...'
             ) : (
               <>
-                Cargar más
+                Cargar mÃ¡s
                 <ChevronDown size={16} />
               </>
             )}
@@ -1771,7 +1771,7 @@ export function CRMPage() {
         />
       )}
 
-    {/* Opportunity Detail Sidebar — split en desktop, overlay en mobile */}
+    {/* Opportunity Detail Sidebar â€” split en desktop, overlay en mobile */}
       {selectedOportunidadId && selectedOpp && (
         <>
           {/* Backdrop for mobile/tablet */}
@@ -1922,12 +1922,12 @@ export function CRMPage() {
                 </div>
               </div>
 
-              {/* Seguimiento rápido */}
+              {/* Seguimiento rÃ¡pido */}
               <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
                 <div className="p-4 space-y-3">
                   <h3 className="text-sm font-semibold text-slate-300 flex items-center gap-2">
                     <MessageSquare size={14} />
-                    Seguimiento Rápido
+                    Seguimiento RÃ¡pido
                   </h3>
                   <div className="flex gap-2">
                     <select
@@ -1935,10 +1935,10 @@ export function CRMPage() {
                       onChange={e => setQuickSegTipo(e.target.value)}
                       className="flex-1 px-2 py-2 bg-slate-900 border border-slate-600 rounded-lg text-slate-200 text-xs focus:outline-none focus:border-teal-500"
                     >
-                      <option value="Llamada">📞 Llamada</option>
-                      <option value="Correo">📧 Correo</option>
-                      <option value="Reunion">📅 Reunión</option>
-                      <option value="Nota">📝 Nota</option>
+                      <option value="Llamada">ðŸ“ž Llamada</option>
+                      <option value="Correo">ðŸ“§ Correo</option>
+                      <option value="Reunion">ðŸ“… ReuniÃ³n</option>
+                      <option value="Nota">ðŸ“ Nota</option>
                     </select>
                     {createQuickSeg.isPending ? (
                       <button disabled className="px-3 py-2 bg-teal-800 text-slate-400 rounded-lg text-xs">Enviando...</button>
@@ -1973,17 +1973,17 @@ export function CRMPage() {
                       className="w-full px-2 py-2 bg-slate-900 border border-slate-600 rounded-lg text-slate-200 text-xs focus:outline-none focus:border-teal-500"
                     />
                   </div>
-                  <p className="text-[10px] text-slate-500">Si asignás fecha futura, se programa como próximo seguimiento.</p>
+                  <p className="text-[10px] text-slate-500">Si asignÃ¡s fecha futura, se programa como prÃ³ximo seguimiento.</p>
                 </div>
               </div>
 
-              {/* Cotización Editor (collapsible) */}
+              {/* CotizaciÃ³n Editor (collapsible) */}
               <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
                 <button
                   onClick={() => toggleSection('cotizacion')}
                   className="w-full flex items-center justify-between px-4 py-3 bg-slate-800 hover:bg-slate-750 transition-colors"
                 >
-                  <h3 className="text-sm font-semibold text-slate-300">Cotización</h3>
+                  <h3 className="text-sm font-semibold text-slate-300">CotizaciÃ³n</h3>
                   {collapsedSections.has('cotizacion') ? (
                     <ChevronRight size={16} className="text-slate-500" />
                   ) : (
@@ -2000,13 +2000,13 @@ export function CRMPage() {
                 )}
               </div>
 
-              {/* Líneas de Cotización (collapsible) */}
+              {/* LÃ­neas de CotizaciÃ³n (collapsible) */}
               <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
                 <button
                   onClick={() => toggleSection('lineas')}
                   className="w-full flex items-center justify-between px-4 py-3 bg-slate-800 hover:bg-slate-750 transition-colors"
                 >
-                  <h3 className="text-sm font-semibold text-slate-300">Líneas de Cotización</h3>
+                  <h3 className="text-sm font-semibold text-slate-300">LÃ­neas de CotizaciÃ³n</h3>
                   {collapsedSections.has('lineas') ? (
                     <ChevronRight size={16} className="text-slate-500" />
                   ) : (
@@ -2025,21 +2025,21 @@ export function CRMPage() {
                         disabled={lineasSaving}
                         className="flex-1 py-2 bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-slate-300 text-sm font-medium rounded-lg transition-colors"
                       >
-                        Eliminar última
+                        Eliminar Ãºltima
                       </button>
                       <button
                         onClick={() => setLineas(prev => [...prev, { producto_id: null, concepto: '', descripcion: '', cantidad: 1, vr_unitario: '', iva: '' }])}
                         disabled={lineasSaving}
                         className="flex-1 py-2 bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-slate-300 text-sm font-medium rounded-lg transition-colors"
                       >
-                        + Agregar línea
+                        + Agregar lÃ­nea
                       </button>
                       <button
                         onClick={handleSaveLines}
                         disabled={lineasSaving}
                         className="flex-1 py-2 bg-teal-600 hover:bg-teal-500 disabled:bg-teal-800 disabled:text-slate-500 text-white text-sm font-medium rounded-lg transition-colors"
                       >
-                        {lineasSaving ? 'Guardando...' : lineasSuccess ? '✓ Guardado' : 'Guardar'}
+                        {lineasSaving ? 'Guardando...' : lineasSuccess ? 'âœ“ Guardado' : 'Guardar'}
                       </button>
                     </div>
                     {lineasError && (
@@ -2083,17 +2083,17 @@ export function CRMPage() {
                                 </span>
                                 {v.is_latest && (
                                   <span className="px-1.5 py-0.5 bg-emerald-500/20 text-emerald-400 rounded text-[10px] font-medium">
-                                    Última
+                                    Ãšltima
                                   </span>
                                 )}
                               </div>
                               <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500">
                                 <span>{v.estado}</span>
-                                <span>·</span>
-                                <span>{v.updated_at ? new Date(v.updated_at).toLocaleDateString('es-ES') : '—'}</span>
+                                <span>Â·</span>
+                                <span>{v.updated_at ? new Date(v.updated_at).toLocaleDateString('es-ES') : 'â€”'}</span>
                                 {v.valor != null && v.valor > 0 && (
                                   <>
-                                    <span>·</span>
+                                    <span>Â·</span>
                                     <span className="text-teal-400">
                                       ${Number(v.valor).toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                                     </span>
@@ -2108,7 +2108,7 @@ export function CRMPage() {
                                 onClick={() => setSelectedOportunidadId(v.id)}
                                 className="text-xs text-teal-400 hover:text-teal-300 ml-2"
                               >
-                                Ver esta versión
+                                Ver esta versiÃ³n
                               </button>
                             )}
                           </div>
@@ -2155,7 +2155,7 @@ export function CRMPage() {
                     disabled={actionLoading === 'version'}
                     className="w-full flex items-center justify-center gap-2 py-2.5 bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-slate-200 text-sm font-medium rounded-xl transition-colors border border-slate-600"
                   >
-                    {actionLoading === 'version' ? 'Creando versión...' : 'Crear nueva versión'}
+                    {actionLoading === 'version' ? 'Creando versiÃ³n...' : 'Crear nueva versiÃ³n'}
                   </button>
                 )}
 

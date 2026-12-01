@@ -4,7 +4,7 @@ import { useTheme } from '../../context/ThemeContext'
 import { useNavigate } from 'react-router-dom'
 import { Search, Bell, Sun, Moon, Menu, X, LogOut, User as UserIcon, Settings } from 'lucide-react'
 import { MyAppsWidget } from '../MyAppsWidget'
-import { FiltroEntidadWidget } from '../FiltroEntidadWidget'
+import { FiltroTenantWidget } from '../FiltroTenantWidget'
 
 interface HeaderProps {
   onMenuToggle?: () => void
@@ -90,7 +90,7 @@ export function Header({ onMenuToggle, mobileMenuOpen }: HeaderProps) {
 
           {/* The entity filter: only for the super administrator, who sees
               every company and needs to work on one at a time. */}
-          <FiltroEntidadWidget />
+          <FiltroTenantWidget />
 
           {/* Notifications */}
           <div className="relative" ref={notifRef}>
@@ -139,7 +139,7 @@ export function Header({ onMenuToggle, mobileMenuOpen }: HeaderProps) {
                   </button>
                   <button className="w-full flex items-center gap-3 px-3 py-2 text-sm text-slate-300 hover:bg-slate-700 rounded-lg transition-colors">
                     <Settings size={16} />
-                    Configuración
+                    ConfiguraciÃ³n
                   </button>
                 </div>
                 <div className="border-t border-slate-700 p-1">
@@ -148,7 +148,7 @@ export function Header({ onMenuToggle, mobileMenuOpen }: HeaderProps) {
                     className="w-full flex items-center gap-3 px-3 py-2 text-sm text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
                   >
                     <LogOut size={16} />
-                    Cerrar sesión
+                    Cerrar sesiÃ³n
                   </button>
                 </div>
               </div>

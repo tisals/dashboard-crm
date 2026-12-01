@@ -65,7 +65,7 @@ crmApi.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   return config
 })
 
-// Response interceptor: handle 401 → clear + redirect
+// Response interceptor: handle 401 Ã¢â€ â€™ clear + redirect
 crmApi.interceptors.response.use(
   (response) => response,
   (error: AxiosError<ApiResponse<unknown>>) => {
@@ -80,7 +80,7 @@ crmApi.interceptors.response.use(
   },
 )
 
-// ── Auth ─────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Auth Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function logout() {
   await crmApi.post('/auth/logout')
@@ -91,7 +91,7 @@ export async function login(payload: { email: string; password: string }) {
   return data
 }
 
-// ── Dashboard ────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Dashboard Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function getDashboard(params?: {
   comercial_id?: number
@@ -99,6 +99,8 @@ export async function getDashboard(params?: {
   fecha_fin?: string
   /** The entity chosen in the header: every number becomes that company's. */
   entidad_id?: number
+  /** The TENANT chosen in the header: every number becomes that brand's. */
+  tenant_id?: number
 }): Promise<DashboardData> {
   const { data } = await crmApi.get<ApiResponse<DashboardData>>('/dashboard', { params })
   if (!data.success || !data.data) {
@@ -107,7 +109,7 @@ export async function getDashboard(params?: {
   return data.data
 }
 
-// ── Entidades ────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Entidades Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function getEntidades(params?: { search?: string; per_page?: number; estado?: string; enrichment_status?: string; sort_by?: string; sort_order?: string; page?: number }) {
   const { data } = await crmApi.get<ApiResponse<{ data: Entidad[]; total: number }>>('/entidad', { params })
@@ -134,17 +136,17 @@ export async function deleteEntidad(id: number) {
   return data
 }
 
-// ── Enriquecimiento ──────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Enriquecimiento Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 //
 // The company's public data (NIT, CIIU, risk class, sector) comes from
 // the national registry. Three states need a human:
 //
-//   needs_selection → the registry has more than one company with that
+//   needs_selection Ã¢â€ â€™ the registry has more than one company with that
 //                     name: the candidates are already stored, the user
 //                     picks the legal name.
-//   failed          → the registry does not have the company's legal
+//   failed          Ã¢â€ â€™ the registry does not have the company's legal
 //                     name: the user searches for it by hand.
-//   pending        → nobody has enriched it yet.
+//   pending        Ã¢â€ â€™ nobody has enriched it yet.
 
 /** The candidates of a pending homonymy. */
 export async function getCandidatosEnriquecimiento(entidadId: number) {
@@ -188,7 +190,7 @@ export async function enriquecerEntidad(entidadId: number) {
 }
 
 /**
- * Fire the enrichment of many entities at once — the directory's
+ * Fire the enrichment of many entities at once Ã¢â‚¬â€ the directory's
  * "re-enrich the failed ones" action.
  */
 export async function enriquecerVarias(payload: {
@@ -204,7 +206,7 @@ export async function enriquecerVarias(payload: {
   return data
 }
 
-// ── Oportunidades ────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Oportunidades Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export interface PaginationInfo {
   total: number
@@ -222,6 +224,8 @@ export async function getOportunidades(params?: {
   fecha_hasta?: string
   codigo?: string
   pipeline_id?: number
+  /** The TENANT chosen in the header: limits the list to that brand. */
+  tenant_id?: number
   page?: number
   per_page?: number
   sort_by?: string
@@ -267,7 +271,7 @@ export async function versionarOportunidad(id: number) {
   return data
 }
 
-// ── Pipelines ─────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Pipelines Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function getPipelines() {
   const { data } = await crmApi.get<ApiResponse<Pipeline[]>>('/pipelines')
@@ -294,7 +298,7 @@ export async function deletePipeline(id: number) {
   return data
 }
 
-// ── Pipeline Etapas ────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Pipeline Etapas Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function createEtapa(pipelineId: number, payload: Partial<PipelineEtapa>) {
   const { data } = await crmApi.post<ApiResponse<PipelineEtapa>>(`/pipelines/${pipelineId}/etapas`, payload)
@@ -322,18 +326,39 @@ export async function updateOportunidadPipelineEtapa(id: number, pipeline_etapa_
   return data
 }
 
-// ── Bulk Move Oportunidades ───────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Bulk Move Oportunidades Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function bulkMoveOportunidades(payload: { oportunidad_ids: number[]; target_pipeline_etapa_id: number }) {
   const { data } = await crmApi.post<ApiResponse<any>>('/oportunidades/bulk-move-pipeline', payload)
   return data
 }
 
-// ── Contactos ────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Contactos Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
-export async function getContactos(params?: { entidad_id?: number; search?: string; per_page?: number; page?: number }) {
+export async function getContactos(params?: { entidad_id?: number; tenant_id?: number; search?: string; per_page?: number; page?: number }) {
   const { data } = await crmApi.get<ApiResponse<{ data: Contacto[]; total: number }>>('/contacto', { params })
   return data
+}
+
+/**
+ * The tenants: the entities that have the apps marked (the brands of the
+ * house). This is what the filter of the header offers, NOT the eight
+ * thousand companies of the directory.
+ */
+export interface Tenant {
+  id: number
+  nombre: string
+  dominio: string | null
+  estado: string
+  linea: 'Tecnoinnsoft' | 'Deseguridad' | null
+  // Companies that belong to the brand: it is what the filter reaches, and
+  // the number that makes the selector meaningful instead of two names.
+  clientes: number
+}
+
+export async function getTenants() {
+  const { data } = await crmApi.get<ApiResponse<{ tenants: Tenant[]; total: number }>>('/tenants')
+  return data.data ?? { tenants: [], total: 0 }
 }
 
 export async function getContacto(id: number) {
@@ -361,7 +386,7 @@ export async function reasignarContacto(contactoId: number, payload: { entidad_i
   return data
 }
 
-// ── Personas (Party Model) ────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Personas (Party Model) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function getPersonas(params?: { search?: string; ciudad?: string; pais?: string; per_page?: number; page?: number }) {
   const { data } = await crmApi.get<ApiResponse<{ data: Persona[]; total: number; current_page: number; last_page: number }>>('/personas', { params })
@@ -388,7 +413,7 @@ export async function deletePersona(id: number) {
   return data
 }
 
-// ── Apps (catalog + assignments) ───────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Apps (catalog + assignments) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function getApps(params?: { search?: string; tipo?: string; activo?: boolean; per_page?: number; page?: number }) {
   const { data } = await crmApi.get<ApiResponse<{ data: AppCatalog[]; total: number; current_page: number; last_page: number }>>('/apps', { params })
@@ -435,7 +460,7 @@ export async function removeAppFromEntidad(entidadId: number, appId: number) {
   return data
 }
 
-// ── Me / My apps (apps the auth user has access to) ──────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Me / My apps (apps the auth user has access to) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function getMyApps() {
   const { data } = await crmApi.get<ApiResponse<{ apps: MyApp[]; total: number }>>('/me/apps')
@@ -447,12 +472,14 @@ export async function getMyAppPermissions(slug: string) {
   return data
 }
 
-// ── Seguimientos ────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Seguimientos Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function getSeguimientos(params?: {
   oportunidad_id?: number
   contacto_id?: number
   entidad_id?: number
+  /** The TENANT chosen in the header: limits the list to that brand. */
+  tenant_id?: number
   tipo?: string
   estado?: string
   fecha_desde?: string
@@ -499,7 +526,7 @@ export async function getCalendarioUsuario(usuarioId: number, mes: string): Prom
   return data.data
 }
 
-// Registrar acción (llamada/correo/reunión) + programar próximo seguimiento
+// Registrar acciÃƒÂ³n (llamada/correo/reuniÃƒÂ³n) + programar prÃƒÂ³ximo seguimiento
 // POST /contacto/{id}/acciones
 export async function contactoAcciones(contactoId: number, payload: ContactoAccionPayload) {
   const { data } = await crmApi.post<ApiResponse<{ seguimientos: Seguimiento[] }>>(
@@ -560,7 +587,7 @@ export function downloadMonthlyCalendarIcsUrl(mes: string, params?: {
   return url
 }
 
-// ── Cotización ──────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ CotizaciÃƒÂ³n Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function getCotizacionData(id: number) {
   const { data } = await crmApi.get<ApiResponse<CotizacionData>>(`/oportunidades/${id}/cotizacion-data`)
@@ -577,14 +604,14 @@ export async function aprobarCotizacion(id: number) {
   return data
 }
 
-// ── Seguridad Dashboard ─────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Seguridad Dashboard Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function getSecurityDashboard() {
   const { data } = await crmApi.get<ApiResponse<SeguridadDashboardData>>('/seguridad/dashboard')
   return data
 }
 
-// ── Productos ───────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Productos Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function getProductos(params?: { search?: string; per_page?: number; page?: number }) {
   const { data } = await crmApi.get<ApiResponse<{ data: Producto[]; total: number }>>('/productos', { params })
@@ -606,7 +633,7 @@ export async function deleteProducto(id: number) {
   return data
 }
 
-// ── Marcas (Propia) ─────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Marcas (Propia) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function getMarcas(params?: { search?: string; per_page?: number; page?: number }) {
   const { data } = await crmApi.get<ApiResponse<{ data: Entidad[]; total: number }>>('/entidad', {
@@ -622,7 +649,7 @@ export async function createMarca(payload: MarcaCreate) {
 
 // getMarcas reuses updateEntidad and deleteEntidad from Entidad CRUD above
 
-// ── Ciudades ────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Ciudades Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function getCiudades(params?: { search?: string; per_page?: number; page?: number; departamento?: string }) {
   const { data } = await crmApi.get<ApiResponse<{ data: Ciudad[]; total: number }>>('/ciudades', { params })
@@ -649,7 +676,7 @@ export async function deleteCiudad(codMunicipio: string) {
   return data
 }
 
-// ── Maestros ────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Maestros Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function getMaestros(params?: { search?: string; per_page?: number; page?: number; campo?: string }) {
   const { data } = await crmApi.get<ApiResponse<{ data: Maestro[]; total: number }>>('/maestros', { params })
@@ -676,7 +703,7 @@ export async function deleteMaestro(id: number) {
   return data
 }
 
-// ── Detalle Oportunidad (líneas de cotización) ──
+// Ã¢â€â‚¬Ã¢â€â‚¬ Detalle Oportunidad (lÃƒÂ­neas de cotizaciÃƒÂ³n) Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function getDetallesOportunidad(oportunidadId: number) {
   const { data } = await crmApi.get<ApiResponse<DetalleOportunidadBackend[]>>(
@@ -706,7 +733,7 @@ export async function deleteDetalleOportunidad(id: number) {
   return data
 }
 
-// ── Usuarios ──────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Usuarios Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function getUsuarios(params?: { search?: string; per_page?: number }) {
   const { data } = await crmApi.get<ApiResponse<{ data: Usuario[]; total: number }>>('/usuarios', { params })
@@ -733,14 +760,14 @@ export async function deleteUsuario(id: number) {
   return data
 }
 
-// ── Roles ──────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Roles Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function getRoles(params?: { per_page?: number }) {
   const { data } = await crmApi.get<ApiResponse<{ data: { id: number; nombre: string }[]; total: number }>>('/roles', { params })
   return data
 }
 
-// ── Entidad Usuarios (comerciales asignados) ──────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Entidad Usuarios (comerciales asignados) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export async function getEntidadUsuarios(entidadId: number) {
   const { data } = await crmApi.get<ApiResponse<Usuario[]>>(`/entidad/${entidadId}/usuarios`)
@@ -762,7 +789,7 @@ export async function removeEntidadUsuario(payload: { usuario_id: number; entida
   return data
 }
 
-// ── User × App Scoped Permissions (admin granular) ──
+// Ã¢â€â‚¬Ã¢â€â‚¬ User Ãƒâ€” App Scoped Permissions (admin granular) Ã¢â€â‚¬Ã¢â€â‚¬
 // See `Docs/changes/multi-app-auth-identity/specs/admin-granular-permissions`.
 // Backend responses are wrapped in the standard envelope (`success` + `data`).
 
@@ -820,7 +847,7 @@ export async function resetUserAppPermisosToRoleDefaults(userId: number, appId: 
   return data.data
 }
 
-// ── Identity bundle (admin-only) ──────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Identity bundle (admin-only) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export interface UserIdentityApp {
   id: number
@@ -863,7 +890,7 @@ export async function getUserIdentity(userId: number): Promise<UserIdentity> {
   return data.data
 }
 
-// ── Campañas de contacto frío ─────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ CampaÃƒÂ±as de contacto frÃƒÂ­o Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 /**
  * A list, no matter how the API wrapped it.
@@ -887,7 +914,7 @@ function listaDe<T>(data: T[] | Paginated<T> | null | undefined): T[] {
 export async function getFrioCampanias(): Promise<FrioCampania[]> {
   const { data } = await crmApi.get<ApiResponse<FrioCampania[] | Paginated<FrioCampania>>>('/frio/campanias')
   if (!data.success) {
-    throw new Error(data.error ?? 'Error al obtener las campañas')
+    throw new Error(data.error ?? 'Error al obtener las campaÃƒÂ±as')
   }
   return listaDe(data.data)
 }
@@ -896,7 +923,7 @@ export async function getFrioCampanias(): Promise<FrioCampania[]> {
 export async function getFrioCampania(id: number): Promise<FrioCampaniaDetalle> {
   const { data } = await crmApi.get<ApiResponse<FrioCampaniaDetalle>>(`/frio/campanias/${id}`)
   if (!data.success || !data.data) {
-    throw new Error(data.error ?? 'Error al obtener la campaña')
+    throw new Error(data.error ?? 'Error al obtener la campaÃƒÂ±a')
   }
   return data.data
 }
@@ -908,7 +935,7 @@ export async function updateFrioCampania(
 ): Promise<FrioCampania> {
   const { data } = await crmApi.put<ApiResponse<FrioCampania>>(`/frio/campanias/${id}`, payload)
   if (!data.success || !data.data) {
-    throw new Error(data.error ?? 'Error al actualizar la campaña')
+    throw new Error(data.error ?? 'Error al actualizar la campaÃƒÂ±a')
   }
   return data.data
 }
@@ -917,7 +944,7 @@ export async function updateFrioCampania(
 export async function activarFrioCampania(id: number): Promise<FrioCampania> {
   const { data } = await crmApi.post<ApiResponse<FrioCampania>>(`/frio/campanias/${id}/activar`)
   if (!data.success || !data.data) {
-    throw new Error(data.error ?? 'No se pudo activar la campaña')
+    throw new Error(data.error ?? 'No se pudo activar la campaÃƒÂ±a')
   }
   return data.data
 }
@@ -926,7 +953,7 @@ export async function activarFrioCampania(id: number): Promise<FrioCampania> {
 export async function desactivarFrioCampania(id: number): Promise<FrioCampania> {
   const { data } = await crmApi.post<ApiResponse<FrioCampania>>(`/frio/campanias/${id}/desactivar`)
   if (!data.success || !data.data) {
-    throw new Error(data.error ?? 'No se pudo desactivar la campaña')
+    throw new Error(data.error ?? 'No se pudo desactivar la campaÃƒÂ±a')
   }
   return data.data
 }
@@ -1010,7 +1037,7 @@ export async function probarFrioCuenta(id: number): Promise<{ mensaje: string }>
   if (!data.success) {
     throw new Error(data.error ?? 'No se pudo probar la cuenta')
   }
-  return data.data ?? { mensaje: 'Conexión correcta' }
+  return data.data ?? { mensaje: 'ConexiÃƒÂ³n correcta' }
 }
 
 export default crmApi

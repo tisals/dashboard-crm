@@ -60,6 +60,8 @@ export interface DashboardData {
   chart: ChartData
   comerciales_ventas: ComercialVenta[]
   actividades_recientes: Actividad[]
+  /** The filter is on and the company has nothing recorded: the zeros are real. */
+  _sin_actividad?: boolean
 }
 
 export interface LoginResponse {
