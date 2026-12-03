@@ -838,8 +838,12 @@ export interface FrioCuentaCorreo {
   tope_diario?: number
   /** The hour the sending window opens. */
   jornada_inicio?: number
+  /** The minutes the sending window opens past the hour (0 = on the hour). */
+  jornada_inicio_min?: number
   /** The hour the sending window closes. */
   jornada_fin?: number
+  /** The minutes the sending window closes past the hour (0 = on the hour). */
+  jornada_fin_min?: number
   /** The explicit rate (emails per hour); null means it is derived. */
   envios_por_hora?: number | null
 }

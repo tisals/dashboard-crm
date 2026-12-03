@@ -169,15 +169,20 @@ export function FrioCuentasPage() {
  * consumes. With a cap of 900 and an 8-hour window, that is one email
  * every ~32 seconds.
  */
-function ritmo(c: FrioCuentaCorreo): string {
+export function ritmo(c: FrioCuentaCorreo): string {
   const tope = c.tope_diario ?? 900
-  const inicio = c.jornada_inicio ?? 8
-  const fin = c.jornada_fin ?? 16
-  const minutos = Math.max(1, (fin - inicio) * 60)
+  const inicioHora = c.jornada_inicio ?? 8
+  const inicioMin = c.jornada_inicio_min ?? 0
+  const finHora = c.jornada_fin ?? 16
+  const finMin = c.jornada_fin_min ?? 0
+  // The window can open at a quarter of an hour, so the length is counted
+  // in minutes and not in hours.
+  const minutos = Math.max(1, finHora * 60 + finMin - (inicioHora * 60 + inicioMin))
   const porHora = c.envios_por_hora ?? (tope / minutos) * 60
   const cada = porHora > 0 ? Math.round(3600 / porHora) : 0
+  const hhmm = (hora: number, minuto: number) => `${hora}:${String(minuto).padStart(2, '0')}`
 
-  return `tope ${tope}/día · jornada ${inicio}:00-${fin}:00 · ${Math.round(porHora)}/hora (1 cada ${cada} s)`
+  return `tope ${tope}/día · jornada ${hhmm(inicioHora, inicioMin)}-${hhmm(finHora, finMin)} · ${Math.round(porHora)}/hora (1 cada ${cada} s)`
 }
 
 /** The form of an account (create or edit). */
