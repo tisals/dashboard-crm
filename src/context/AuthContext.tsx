@@ -94,6 +94,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setApps([])
     localStorage.removeItem('auth_token')
     localStorage.removeItem('auth_user')
+    // Drop the cached Mercurio JWT too (exchange flow). Lazy import avoids
+    // a circular dep at module-load time.
+    void import('../api/mercuryApi')
+      .then(({ clearMercurioToken }) => clearMercurioToken())
+      .catch(() => undefined)
   }
 
   const checkPermission = (module: string, action: 'create' | 'read' | 'update' | 'delete') => {

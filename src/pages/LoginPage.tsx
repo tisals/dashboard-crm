@@ -1,14 +1,42 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { AlertCircle } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { login as apiLogin } from '../api/crmApi'
+import { loginMercurio, LoginError, MERCURIO_JWT_STORAGE_KEY } from '../api/mercuryApi'
+
+/**
+ * What the screen shows when the login fails.
+ *
+ * The sentence is what the person can act on. The reference is what
+ * support needs to find the request in the logs: it is there, but it does
+ * not shout.
+ */
+interface ErrorDePantalla {
+  mensaje: string
+  referencia?: string
+}
+
+function errorDePantalla(err: unknown): ErrorDePantalla {
+  if (err instanceof LoginError) {
+    return {
+      mensaje: err.message,
+      referencia: err.requestId ? `Referencia: ${err.requestId}` : undefined,
+    }
+  }
+
+  if (err instanceof Error) {
+    return { mensaje: err.message }
+  }
+
+  return { mensaje: 'No pudimos iniciar la sesión. Inténtalo de nuevo.' }
+}
 
 export function LoginPage() {
   const navigate = useNavigate()
   const { login: authLogin } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ErrorDePantalla | null>(null)
   const [loading, setLoading] = useState(false)
 
   async function handleSubmit(e: React.FormEvent) {
@@ -17,26 +45,36 @@ export function LoginPage() {
     setLoading(true)
 
     try {
-      const response = await apiLogin({ email, password })
-      if (!response.data || !response.data.token || !response.data.usuario) {
-        throw new Error('Respuesta inválida del servidor')
+      const response = await loginMercurio({ email, password })
+      if (
+        !response.success ||
+        !response.data ||
+        !response.data.access_token ||
+        !response.data.user
+      ) {
+        throw new LoginError('BAD_RESPONSE', '', 200)
       }
-      const { token, usuario } = response.data
+      const { access_token, token: sanctumToken, user } = response.data
 
-      localStorage.setItem('auth_token', token)
-      localStorage.setItem('auth_user', JSON.stringify(usuario))
+      // crm-laravel Sanctum for non-Mercurio endpoints (legacy, but
+      // CRM pages still hit crm-laravel directly). Fallback to the
+      // Mercurio JWT if Mercurio omits the legacy field.
+      const sanctum = sanctumToken || access_token
+      localStorage.setItem('auth_token', sanctum)
+      localStorage.setItem(MERCURIO_JWT_STORAGE_KEY, access_token)
+      localStorage.setItem('auth_user', JSON.stringify(user))
 
-      await authLogin({ ...usuario, token })
+      await authLogin({
+        id: user.id,
+        email: user.email,
+        nombre: user.name ?? user.nombre ?? user.email,
+        rol_id: 1, // mapped later by AuthContext backfill (rol_slug defaults to super_admin on first paint)
+        token: access_token,
+      })
 
       navigate('/dashboard', { replace: true })
-    } catch (err: any) {
-      const axiosErr = err as { response?: { data?: { error?: string } } }
-      const message =
-        axiosErr?.response?.data?.error ??
-        (err instanceof Error
-          ? err.message
-          : 'Error de conexión')
-      setError(message)
+    } catch (err: unknown) {
+      setError(errorDePantalla(err))
     } finally {
       setLoading(false)
     }
@@ -47,39 +85,60 @@ export function LoginPage() {
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-teal-500">CRM Tecnoinnsoft</h1>
+          <img src="/minerva-logo.svg" alt="Minerva" className="w-16 h-16 mx-auto mb-3" />
+          <h1 className="text-2xl font-bold text-teal-500">Minerva</h1>
           <p className="text-slate-400 mt-2">Ingresa a tu cuenta</p>
         </div>
 
         {/* Error */}
         {error && (
-          <div className="mb-4 p-3 bg-red-500/20 border border-red-500/50 rounded-xl text-red-400 text-sm">
-            {error}
+          <div
+            role="alert"
+            aria-live="polite"
+            className="mb-4 p-3 bg-red-500/20 border border-red-500/50 rounded-xl text-red-300 text-sm"
+          >
+            <p className="flex items-start gap-2">
+              <AlertCircle size={16} className="mt-0.5 shrink-0 text-red-400" aria-hidden />
+              <span>{error.mensaje}</span>
+            </p>
+            {error.referencia && (
+              <p className="mt-1.5 pl-6 text-[11px] text-red-300/50">{error.referencia}</p>
+            )}
           </div>
         )}
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm text-slate-400 mb-2">Email</label>
+            <label htmlFor="login-email" className="block text-sm text-slate-400 mb-2">
+              Email
+            </label>
             <input
+              id="login-email"
               type="email"
               value={email}
               onChange={e => setEmail(e.target.value)}
               required
+              autoComplete="username"
+              name="email"
               className="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500"
               placeholder="tu@email.com"
             />
           </div>
 
           <div>
-            <label className="block text-sm text-slate-400 mb-2">Contraseña</label>
+            <label htmlFor="login-password" className="block text-sm text-slate-400 mb-2">
+              Contraseña
+            </label>
             <input
+              id="login-password"
               type="password"
               value={password}
               onChange={e => setPassword(e.target.value)}
               required
               minLength={8}
+              autoComplete="current-password"
+              name="password"
               className="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500"
               placeholder="••••••••"
             />

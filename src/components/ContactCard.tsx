@@ -6,13 +6,15 @@ import { SeguimientoModal } from './SeguimientoModal'
 interface Props {
   contacto: Contacto
   oportunidadId?: number
+  oportunidadCodigo?: string
   entidadId?: number
+  entidadNombre?: string
   onLogged: () => void
   onEdit?: (contacto: Contacto) => void
   onDelete?: (contacto: Contacto) => void
 }
 
-export function ContactCard({ contacto, oportunidadId, entidadId, onLogged, onEdit, onDelete }: Props) {
+export function ContactCard({ contacto, oportunidadId, oportunidadCodigo, entidadId, entidadNombre, onLogged, onEdit, onDelete }: Props) {
   const [showModal, setShowModal] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -113,7 +115,9 @@ export function ContactCard({ contacto, oportunidadId, entidadId, onLogged, onEd
           contactoId={contacto.id}
           contactoNombre={nombreCompleto}
           oportunidadId={oportunidadId}
+          oportunidadCodigo={oportunidadCodigo}
           entidadId={entidadId ?? (contacto.entidad_id || undefined)}
+          entidadNombre={entidadNombre ?? contacto.entidad_nombre}
           onClose={() => setShowModal(false)}
           onLogged={onLogged}
         />

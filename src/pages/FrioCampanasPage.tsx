@@ -1,0 +1,501 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  getFrioCampanias,
+  getFrioCampania,
+  updateFrioPaso,
+  aprobarFrioPaso,
+  rechazarFrioPaso,
+  previewFrioPaso,
+  activarFrioCampania,
+  desactivarFrioCampania,
+} from '../api/crmApi'
+import { showToast } from '../components/Toast'
+import {
+  Check,
+  Eye,
+  Mail,
+  Save,
+  Send,
+  Target,
+  Users,
+  X,
+  CircleDot,
+  AlertTriangle,
+} from 'lucide-react'
+import type { FrioPaso, FrioPasoPreview } from '../api/types'
+
+/**
+ * The review screen of the cold campaigns.
+ *
+ * Nothing goes out until the copy of every step is READ and APPROVED
+ * here: that is the whole point of this screen. The steps are the sequence
+ * (the wait of each one, the condition and the template); the campaign can
+ * only be activated when every step is approved and the sending account is
+ * configured.
+ */
+export function FrioCampanasPage() {
+  const queryClient = useQueryClient()
+  const [campaniaId, setCampaniaId] = useState<number | null>(null)
+  const [pasoId, setPasoId] = useState<number | null>(null)
+
+  const { data: campanias, isLoading } = useQuery({
+    queryKey: ['frio', 'campanias'],
+    queryFn: getFrioCampanias,
+  })
+
+  useEffect(() => {
+    if (campaniaId !== null || !campanias || campanias.length === 0) {
+      return
+    }
+    // The campaign that is RUNNING is the one the reviewer came to see:
+    // opening the screen on a sleeping campaign with eight thousand
+    // subscribers shows zeros where the work is.
+    const activa = campanias.find((c) => c.activa)
+    setCampaniaId((activa ?? campanias[0]).id)
+  }, [campanias, campaniaId])
+
+  const { data: detalle, isLoading: loadingDetalle } = useQuery({
+    queryKey: ['frio', 'campania', campaniaId],
+    queryFn: () => getFrioCampania(campaniaId as number),
+    enabled: campaniaId !== null,
+  })
+
+  const pasos = detalle?.pasos ?? []
+  const paso = useMemo(() => pasos.find((p) => p.id === pasoId) ?? pasos[0] ?? null, [pasos, pasoId])
+
+  useEffect(() => {
+    if (paso && paso.id !== pasoId) {
+      setPasoId(paso.id)
+    }
+  }, [paso, pasoId])
+
+  const invalidar = () => {
+    queryClient.invalidateQueries({ queryKey: ['frio'] })
+  }
+
+  const activar = useMutation({
+    mutationFn: () => activarFrioCampania(campaniaId as number),
+    onSuccess: () => {
+      showToast('Campaña activada', 'success')
+      invalidar()
+    },
+    onError: (e: Error) => showToast(e.message, 'error'),
+  })
+
+  const desactivar = useMutation({
+    mutationFn: () => desactivarFrioCampania(campaniaId as number),
+    onSuccess: () => {
+      showToast('Campaña desactivada', 'info')
+      invalidar()
+    },
+    onError: (e: Error) => showToast(e.message, 'error'),
+  })
+
+  const aprobar = useMutation({
+    mutationFn: (id: number) => aprobarFrioPaso(id),
+    onSuccess: () => {
+      showToast('Paso aprobado', 'success')
+      invalidar()
+    },
+    onError: (e: Error) => showToast(e.message, 'error'),
+  })
+
+  const rechazar = useMutation({
+    mutationFn: (id: number) => rechazarFrioPaso(id),
+    onSuccess: () => {
+      showToast('Paso devuelto a borrador', 'info')
+      invalidar()
+    },
+    onError: (e: Error) => showToast(e.message, 'error'),
+  })
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-50">Campañas en frío</h1>
+          <p className="text-slate-400">
+            Revisión de la copia antes de que salga un solo correo
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Las campañas */}
+        <div className="space-y-3">
+          {isLoading && <p className="text-slate-400">Cargando campañas…</p>}
+          {!isLoading && (campanias ?? []).length === 0 && (
+            <div className="p-4 rounded-xl border border-slate-700 bg-slate-900/50 text-sm text-slate-400">
+              <p className="text-slate-200 font-medium">No hay campañas que ver.</p>
+              <p className="mt-1">
+                Si la campaña existe pero no aparece, tu usuario no tiene el permiso
+                <code className="mx-1 text-slate-300">frio.campanias.index</code>
+                : el servidor responde con una lista vacía en lugar de un error.
+              </p>
+            </div>
+          )}
+          {(campanias ?? []).map((c) => (
+            <button
+              key={c.id}
+              onClick={() => setCampaniaId(c.id)}
+              className={`w-full text-left p-4 rounded-xl border transition-colors ${
+                campaniaId === c.id
+                  ? 'bg-slate-800 border-teal-600'
+                  : 'bg-slate-900/50 border-slate-700 hover:bg-slate-800'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium text-slate-100">{c.nombre}</span>
+                <span
+                  className={`text-xs px-2 py-0.5 rounded-full ${
+                    c.activa
+                      ? 'bg-teal-900/60 text-teal-300 border border-teal-700'
+                      : 'bg-slate-800 text-slate-400 border border-slate-700'
+                  }`}
+                >
+                  {c.activa ? 'Activa' : 'Inactiva'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-400 mt-1">
+                {c.codigo} · {c.marca ?? '—'} · tope {c.tope_diario}/día
+              </p>
+              <p className="text-xs text-slate-500 mt-1">
+                {c.pasos_count ?? 0} pasos · {c.suscriptores_count ?? 0} suscriptores
+              </p>
+            </button>
+          ))}
+          {!isLoading && (campanias ?? []).length === 0 && (
+            <p className="text-slate-500 text-sm">
+              Todavía no hay campañas. Creá una con <code>crm:frio-seed-tis</code>.
+            </p>
+          )}
+        </div>
+
+        {/* El detalle */}
+        <div className="lg:col-span-2 space-y-6">
+          {loadingDetalle && <p className="text-slate-400">Cargando…</p>}
+
+          {detalle && (
+            <>
+              {/* La campaña */}
+              <div className="bg-slate-800 rounded-xl border border-slate-700 p-4 space-y-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h2 className="text-lg font-semibold text-slate-100">
+                      {detalle.campania.nombre}
+                    </h2>
+                    <p className="text-sm text-slate-400 mt-1">{detalle.campania.objetivo}</p>
+                  </div>
+                  {detalle.campania.activa ? (
+                    <button
+                      onClick={() => desactivar.mutate()}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm rounded-lg"
+                    >
+                      <X size={14} /> Desactivar
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => activar.mutate()}
+                      disabled={activar.isPending}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white text-sm rounded-lg disabled:opacity-50"
+                    >
+                      <Send size={14} /> Activar
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                  <Metrica
+                    icon={<Users size={14} />}
+                    label="Suscriptores"
+                    valor={detalle.suscriptores.total}
+                    pie={`${n(detalle.suscriptores.institucionales)} B2B${
+                      detalle.suscriptores.con_relacion_previa > 0
+                        ? ` (${n(detalle.suscriptores.con_relacion_previa)} con relación previa)`
+                        : ''
+                    } · ${n(detalle.suscriptores.requieren_autorizacion)} piden autorización`}
+                  />
+                  {detalle.suscriptores.sin_autoevaluacion > 0 && (
+                    <Metrica
+                      icon={<AlertTriangle size={14} />}
+                      label="Sin autoevaluación"
+                      valor={detalle.suscriptores.sin_autoevaluacion}
+                      pie="No pueden recibir esta copia: no están en el registro SG-SST"
+                    />
+                  )}
+                  <Metrica
+                    icon={<Mail size={14} />}
+                    label="Enviados"
+                    valor={detalle.eventos.correo_enviado}
+                  />
+                  <Metrica
+                    icon={<Target size={14} />}
+                    label="Clics"
+                    valor={detalle.eventos.clic}
+                    pie={`${n(detalle.eventos.apertura)} aperturas`}
+                  />
+                  <Metrica
+                    icon={<CircleDot size={14} />}
+                    label="Bajas"
+                    valor={detalle.eventos.baja}
+                    pie={`${n(detalle.eventos.respuesta)} respuestas`}
+                  />
+                </div>
+
+                {detalle.campania.diagnostico_url && (
+                  <p className="text-xs text-slate-400">
+                    Enlace del diagnóstico:{' '}
+                    <a
+                      href={detalle.campania.diagnostico_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-teal-400 hover:underline"
+                    >
+                      {detalle.campania.diagnostico_url}
+                    </a>
+                  </p>
+                )}
+              </div>
+
+              {/* Los pasos */}
+              <div className="space-y-4">
+                <h3 className="text-sm font-semibold text-slate-300 uppercase tracking-wide">
+                  Secuencia ({pasos.length} pasos)
+                </h3>
+
+                {pasos.map((p) => (
+                  <div
+                    key={p.id}
+                    className={`rounded-xl border p-4 transition-colors ${
+                      paso?.id === p.id
+                        ? 'bg-slate-800 border-teal-600'
+                        : 'bg-slate-900/50 border-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <button
+                        onClick={() => setPasoId(p.id)}
+                        className="text-left flex-1 min-w-0"
+                      >
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-mono text-slate-500">
+                            #{p.orden}
+                          </span>
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-300">
+                            día {p.espera_dias}
+                          </span>
+                          {p.tipo === 'autorizacion' && (
+                            <span
+                              className="text-xs px-2 py-0.5 rounded-full bg-amber-900/60 text-amber-300 border border-amber-800"
+                              title="Este paso solo lo reciben las personas naturales: las empresas no necesitan permiso."
+                            >
+                              solo personas naturales
+                            </span>
+                          )}
+                          <span
+                            className={`text-xs px-2 py-0.5 rounded-full border ${
+                              p.estado === 'aprobado'
+                                ? 'bg-teal-900/60 text-teal-300 border-teal-700'
+                                : 'bg-slate-800 text-slate-400 border-slate-700'
+                            }`}
+                          >
+                            {p.estado}
+                          </span>
+                        </div>
+                        <p className="text-sm text-slate-200 mt-2 font-medium">
+                          {p.asunto}
+                        </p>
+                      </button>
+                    </div>
+
+                    {paso?.id === p.id && (
+                      <EditorPaso
+                        paso={p}
+                        onAprobar={() => aprobar.mutate(p.id)}
+                        onRechazar={() => rechazar.mutate(p.id)}
+                        onGuardado={() => invalidar()}
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** One metric of the campaign. */
+function Metrica({
+  icon,
+  label,
+  valor,
+  pie,
+}: {
+  icon: React.ReactNode
+  label: string
+  valor: number
+  pie?: string
+}) {
+  return (
+    <div className="bg-slate-900/60 border border-slate-700 rounded-lg p-3">
+      <div className="flex items-center gap-1.5 text-slate-400 text-xs">
+        {icon}
+        {label}
+      </div>
+      <p className="text-xl font-semibold text-slate-100 mt-1">{n(valor)}</p>
+      {pie && <p className="text-[11px] text-slate-500 mt-0.5">{pie}</p>}
+    </div>
+  )
+}
+
+/** A count with the thousands separator of the country. */
+function n(valor: number): string {
+  return valor.toLocaleString('es-CO')
+}
+
+/** The copy editor of a step: what the email will say. */
+function EditorPaso({
+  paso,
+  onAprobar,
+  onRechazar,
+  onGuardado,
+}: {
+  paso: FrioPaso
+  onAprobar: () => void
+  onRechazar: () => void
+  onGuardado: () => void
+}) {
+  const [cuerpo, setCuerpo] = useState(paso.cuerpo)
+  const [asunto, setAsunto] = useState(paso.asunto)
+  const [preview, setPreview] = useState<FrioPasoPreview | null>(null)
+
+  useEffect(() => {
+    setCuerpo(paso.cuerpo)
+    setAsunto(paso.asunto)
+  }, [paso.cuerpo, paso.asunto])
+
+  const guardar = useMutation({
+    mutationFn: () => updateFrioPaso(paso.id, { asunto, cuerpo }),
+    onSuccess: () => {
+      showToast('Copia guardada', 'success')
+      onGuardado()
+    },
+    onError: (e: Error) => showToast(e.message, 'error'),
+  })
+
+  const verPreview = useMutation({
+    mutationFn: () => previewFrioPaso(paso.id),
+    onSuccess: (data) => setPreview(data),
+    onError: (e: Error) => showToast(e.message, 'error'),
+  })
+
+  return (
+    <div className="mt-4 space-y-4 border-t border-slate-700 pt-4">
+      <div className="space-y-3">
+        <label className="block">
+          <span className="text-xs text-slate-400">Asunto</span>
+          <input
+            value={asunto}
+            onChange={(e) => setAsunto(e.target.value)}
+            className="w-full mt-1 px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+          />
+        </label>
+
+        <label className="block">
+          <span className="text-xs text-slate-400">Cuerpo</span>
+          <textarea
+            value={cuerpo}
+            onChange={(e) => setCuerpo(e.target.value)}
+            rows={16}
+            className="w-full mt-1 px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-slate-100 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-teal-500"
+          />
+        </label>
+      </div>
+
+      <div className="flex items-center gap-2 flex-wrap">
+        <button
+          onClick={() => guardar.mutate()}
+          disabled={guardar.isPending}
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-100 text-sm rounded-lg disabled:opacity-50"
+        >
+          <Save size={14} /> Guardar
+        </button>
+        <button
+          onClick={() => verPreview.mutate()}
+          disabled={verPreview.isPending}
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-100 text-sm rounded-lg disabled:opacity-50"
+        >
+          <Eye size={14} /> Ver como se va a ver
+        </button>
+        {paso.estado === 'aprobado' ? (
+          <button
+            onClick={onRechazar}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-100 text-sm rounded-lg"
+          >
+            <X size={14} /> Devolver a borrador
+          </button>
+        ) : (
+          <button
+            onClick={onAprobar}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white text-sm rounded-lg"
+          >
+            <Check size={14} /> Aprobar el paso
+          </button>
+        )}
+      </div>
+
+      {preview && (
+        <div className="bg-slate-900 border border-slate-700 rounded-lg p-4 space-y-2">
+          <p className="text-xs text-slate-400">
+            {preview.muestra.real ? (
+              <>
+                Así le va a llegar a{' '}
+                <span className="text-slate-200 font-medium">
+                  {preview.muestra.nombre}
+                </span>{' '}
+                ({preview.muestra.email}
+                {preview.muestra.calificacion != null && (
+                  <> · autoevaluación {preview.muestra.calificacion}%</>
+                )}
+                {preview.muestra.semaforo && <> · {preview.muestra.semaforo}</>})
+              </>
+            ) : (
+              <>Vista previa con datos de ejemplo (todavía no hay suscriptores a los que mostrar).</>
+            )}
+          </p>
+          {preview.placeholders_vacios.length > 0 && (
+            <div className="bg-red-950 border border-red-700 rounded p-2">
+              <p className="text-xs text-red-300 font-semibold">
+                Este mensaje no se puede enviar: faltan datos
+              </p>
+              <p className="text-xs text-red-200">
+                {preview.placeholders_vacios.join(', ')}
+              </p>
+              <p className="text-xs text-red-400 mt-1">
+                El motor lo bloquea y deja el evento registrado en vez de mandar
+                un correo con un hueco.
+              </p>
+            </div>
+          )}
+          <p className="text-sm font-semibold text-slate-100">{preview.asunto}</p>
+          {preview.asunto_b && preview.asunto_b !== preview.asunto && (
+            <p className="text-xs text-slate-400">
+              Variante B (la otra mitad de la audiencia):{' '}
+              <span className="text-slate-300">{preview.asunto_b}</span>
+            </p>
+          )}
+          {preview.preheader && (
+            <p className="text-xs text-slate-400 italic">{preview.preheader}</p>
+          )}
+          <pre className="text-xs text-slate-300 whitespace-pre-wrap font-sans">
+            {preview.cuerpo}
+          </pre>
+        </div>
+      )}
+    </div>
+  )
+}
