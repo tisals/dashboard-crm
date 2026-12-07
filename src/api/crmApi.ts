@@ -68,7 +68,7 @@ crmApi.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 // Response interceptor: handle 401 → clear + redirect
 crmApi.interceptors.response.use(
   (response) => response,
-  (error: AxiosError<ApiResponse<unknown>>) => {
+  (error: AxiosError<ApiResponse<unknown> & { errors?: Record<string, string[]> }>) => {
     if (error.response?.status === 401) {
       localStorage.removeItem('auth_token')
       localStorage.removeItem('auth_user')
@@ -76,9 +76,42 @@ crmApi.interceptors.response.use(
         window.location.href = '/login'
       }
     }
+
+    // Un 422 de Laravel trae el detalle POR CAMPO. Sin esto, la pantalla
+    // solo decia "Request failed with status code 422" y no habia forma de
+    // saber que campo faltaba (el de la cuenta de correo, por ejemplo).
+    const errores = error.response?.data?.errors
+    if (error.response?.status === 422 && errores) {
+      const detalle = Object.entries(errores)
+        .map(([campo, mensajes]) => {
+          const texto = (mensajes ?? [])
+            .map((m) => TRADUCCION_VALIDACION[m] ?? m.replace(/^validation\./, '').replace(/_/g, ' '))
+            .join('. ')
+          return `${campo}: ${texto}`
+        })
+        .join(' · ')
+      return Promise.reject(new Error(`Revisá estos campos: ${detalle}`))
+    }
+
     return Promise.reject(error)
   },
 )
+
+/**
+ * Los mensajes de validacion de Laravel, en castellano y sin la jerga.
+ */
+const TRADUCCION_VALIDACION: Record<string, string> = {
+  'validation.required': 'es obligatorio',
+  'validation.email': 'no es un correo válido',
+  'validation.integer': 'debe ser un número entero',
+  'validation.numeric': 'debe ser un número',
+  'validation.string': 'debe ser texto',
+  'validation.boolean': 'debe ser verdadero o falso',
+  'validation.max': 'es más largo de lo permitido',
+  'validation.min': 'es menor de lo permitido',
+  'validation.unique': 'ya existe',
+  'validation.array': 'debe ser una lista',
+}
 
 // ── Auth ─────────────────────────────────────────
 

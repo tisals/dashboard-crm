@@ -205,6 +205,16 @@ function FormularioCuenta({
   const [remitenteTitulo, setRemitenteTitulo] = useState(cuenta?.remitente_titulo ?? '')
   const [activa, setActiva] = useState(cuenta?.activa ?? true)
 
+  // La API exige nombre, usuario, remitente y clave (al crear). Sin esto el
+  // boton dejaba enviar el formulario incompleto y la respuesta era un 422
+  // que la pantalla no explicaba.
+  const puedeGuardar =
+    nombre.trim() !== '' &&
+    host.trim() !== '' &&
+    usuario.trim() !== '' &&
+    remitenteEmail.trim() !== '' &&
+    (cuenta !== null || clave.trim() !== '')
+
   const guardar = useMutation({
     mutationFn: () => {
       const payload = {
@@ -334,7 +344,8 @@ function FormularioCuenta({
           </button>
           <button
             onClick={() => guardar.mutate()}
-            disabled={guardar.isPending}
+            disabled={guardar.isPending || !puedeGuardar}
+            title={puedeGuardar ? undefined : 'Falta el nombre, el usuario, la clave o el remitente'}
             className="px-4 py-2 bg-teal-600 hover:bg-teal-500 text-white text-sm rounded-lg disabled:opacity-50"
           >
             {cuenta ? 'Guardar cambios' : 'Crear cuenta'}
