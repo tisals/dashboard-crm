@@ -204,6 +204,9 @@ function FormularioCuenta({
   const [remitenteNombre, setRemitenteNombre] = useState(cuenta?.remitente_nombre ?? '')
   const [remitenteTitulo, setRemitenteTitulo] = useState(cuenta?.remitente_titulo ?? '')
   const [activa, setActiva] = useState(cuenta?.activa ?? true)
+  const [topeDiario, setTopeDiario] = useState(String(cuenta?.tope_diario ?? 100))
+  const [enviosPorHora, setEnviosPorHora] = useState(String(cuenta?.envios_por_hora ?? 12))
+  const [rotacion, setRotacion] = useState(String(cuenta?.rotacion ?? 0))
 
   // La API exige nombre, usuario, remitente y clave (al crear). Sin esto el
   // boton dejaba enviar el formulario incompleto y la respuesta era un 422
@@ -226,6 +229,12 @@ function FormularioCuenta({
         remitente_nombre: remitenteNombre || undefined,
         remitente_titulo: remitenteTitulo || undefined,
         activa,
+        // The limit of the provider is 100/day PER MAILBOX: with several
+        // mailboxes the day is spread among them, and the slot (rotacion)
+        // is the order in which they are used.
+        tope_diario: topeDiario === '' ? undefined : Number(topeDiario),
+        envios_por_hora: enviosPorHora === '' ? undefined : Number(enviosPorHora),
+        rotacion: rotacion === '' ? undefined : Number(rotacion),
       }
       return cuenta
         ? updateFrioCuenta(cuenta.id, { ...payload, ...(clave ? { clave } : {}) })
@@ -305,6 +314,45 @@ function FormularioCuenta({
             className={campo}
           />
         </label>
+
+        <div className="grid grid-cols-3 gap-3">
+          <label className="block">
+            <span className="text-xs text-slate-400">Tope por día</span>
+            <input
+              value={topeDiario}
+              onChange={(e) => setTopeDiario(e.target.value)}
+              inputMode="numeric"
+              className={campo}
+            />
+            <span className="text-[11px] text-slate-500 mt-1 block">
+              El límite del proveedor es 100 por buzón y por día.
+            </span>
+          </label>
+          <label className="block">
+            <span className="text-xs text-slate-400">Correos por hora</span>
+            <input
+              value={enviosPorHora}
+              onChange={(e) => setEnviosPorHora(e.target.value)}
+              inputMode="numeric"
+              className={campo}
+            />
+            <span className="text-[11px] text-slate-500 mt-1 block">
+              12 reparte los 100 del día en la jornada.
+            </span>
+          </label>
+          <label className="block">
+            <span className="text-xs text-slate-400">Ranura de rotación</span>
+            <input
+              value={rotacion}
+              onChange={(e) => setRotacion(e.target.value)}
+              inputMode="numeric"
+              className={campo}
+            />
+            <span className="text-[11px] text-slate-500 mt-1 block">
+              El orden en que se usan los buzones (0, 1, 2…).
+            </span>
+          </label>
+        </div>
 
         <div className="grid grid-cols-2 gap-3">
           <label className="block">
