@@ -830,6 +830,8 @@ export interface FrioCuentaCorreo {
   remitente_email: string
   remitente_nombre: string | null
   remitente_titulo: string | null
+  /** Where the answer goes (the provider only sends as the mailbox itself). */
+  reply_to?: string | null
   activa: boolean
   /** Whether a password is stored (it cannot be read). */
   clave_configurada: boolean
@@ -857,6 +859,7 @@ export interface FrioCuentaCorreoCreate {
   remitente_email: string
   remitente_nombre?: string
   remitente_titulo?: string
+  reply_to?: string
   activa?: boolean
 }
 

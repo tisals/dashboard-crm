@@ -203,6 +203,7 @@ function FormularioCuenta({
   const [remitenteEmail, setRemitenteEmail] = useState(cuenta?.remitente_email ?? '')
   const [remitenteNombre, setRemitenteNombre] = useState(cuenta?.remitente_nombre ?? '')
   const [remitenteTitulo, setRemitenteTitulo] = useState(cuenta?.remitente_titulo ?? '')
+  const [replyTo, setReplyTo] = useState(cuenta?.reply_to ?? '')
   const [activa, setActiva] = useState(cuenta?.activa ?? true)
   const [topeDiario, setTopeDiario] = useState(String(cuenta?.tope_diario ?? 100))
   const [enviosPorHora, setEnviosPorHora] = useState(String(cuenta?.envios_por_hora ?? 12))
@@ -228,6 +229,9 @@ function FormularioCuenta({
         remitente_email: remitenteEmail,
         remitente_nombre: remitenteNombre || undefined,
         remitente_titulo: remitenteTitulo || undefined,
+        // Where the answer goes. The provider only sends as the mailbox
+        // itself, so this is how the replies reach the manual mailbox.
+        reply_to: replyTo || undefined,
         activa,
         // The limit of the provider is 100/day PER MAILBOX: with several
         // mailboxes the day is spread among them, and the slot (rotacion)
@@ -313,6 +317,23 @@ function FormularioCuenta({
             placeholder="contacto@tecnoinnsoft.com"
             className={campo}
           />
+          <span className="text-[11px] text-slate-500 mt-1 block">
+            El proveedor sólo envía desde la dirección del buzón. Si es otro, poné esa en
+            &quot;Responder a&quot;.
+          </span>
+        </label>
+
+        <label className="block">
+          <span className="text-xs text-slate-400">Responder a (.Reply-To:)</span>
+          <input
+            value={replyTo}
+            onChange={(e) => setReplyTo(e.target.value)}
+            placeholder="contacto@tecnoinnsoft.com"
+            className={campo}
+          />
+          <span className="text-[11px] text-slate-500 mt-1 block">
+            Acá llegan las respuestas, aunque el correo salga por el buzón automático.
+          </span>
         </label>
 
         <div className="grid grid-cols-3 gap-3">

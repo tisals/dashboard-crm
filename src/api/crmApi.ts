@@ -93,6 +93,15 @@ crmApi.interceptors.response.use(
       return Promise.reject(new Error(`Revisá estos campos: ${detalle}`))
     }
 
+    // Los errores que NO son de validacion (el envio de la prueba de
+    // conexion, por ejemplo) llegan en `error`, no en `errors`: sin esto el
+    // mensaje del backend (que dice EXACTAMENTE que fallo) se perdia y la
+    // pantalla solo mostraba "Request failed with status code 422".
+    const mensaje = error.response?.data?.error ?? error.response?.data?.message
+    if (typeof mensaje === 'string' && mensaje !== '') {
+      return Promise.reject(new Error(mensaje))
+    }
+
     return Promise.reject(error)
   },
 )
