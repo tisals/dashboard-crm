@@ -838,6 +838,8 @@ export interface FrioCuentaCorreo {
   campanias_count?: number
   /** The daily cap of the account. */
   tope_diario?: number
+  /** The order of the account in the day (the rotation). */
+  rotacion?: number
   /** The hour the sending window opens. */
   jornada_inicio?: number
   /** The minutes the sending window opens past the hour (0 = on the hour). */
@@ -905,6 +907,50 @@ export interface FrioPaso {
   activo: boolean
 }
 
+/** The funnel of ONE step: what went out, what was opened, what left. */
+export interface FrioMetricasPaso {
+  paso_id: number
+  orden: number
+  asunto: string
+  estado: string
+  enviados: number
+  aperturas: number
+  clics: number
+  respuestas: number
+  bajas: number
+  rebotes: number
+  /** The sends that did not go out because the copy had a hole. */
+  contenido_incompleto: number
+  /** The subscribers that are waiting for this step. */
+  pendientes: number
+  /** How many of them could already go out (the others have a date). */
+  listos: number
+  /** When the ones that are not ready go out (the earliest date). */
+  proximo: string | null
+}
+
+/** Who is behind a number of the funnel. */
+export interface FrioDetalleItem {
+  evento_id: number
+  suscriptor_id: number | null
+  email: string | null
+  empresa: string | null
+  paso_id: number | null
+  paso: number | null
+  asunto: string | null
+  ts: string
+  /** Why it left (the SMTP answer of a bounce, for example). */
+  motivo: string | null
+  codigo: string | null
+  meta: Record<string, unknown>
+}
+
+export interface FrioDetalleRespuesta {
+  tipo: string
+  total: number
+  items: FrioDetalleItem[]
+}
+
 export interface FrioCampaniaDetalle {
   campania: FrioCampania
   pasos: FrioPaso[]
@@ -927,6 +973,8 @@ export interface FrioCampaniaDetalle {
     respuesta: number
     baja: number
   }
+  /** The funnel of each step: the totals do not say which step they are. */
+  metricas_paso?: FrioMetricasPaso[]
 }
 
 /** The copy with the placeholders already resolved. */

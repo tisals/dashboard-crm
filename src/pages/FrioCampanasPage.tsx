@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getFrioCampanias,
   getFrioCampania,
+  getFrioCampaniaDetalle,
   updateFrioPaso,
   aprobarFrioPaso,
   rechazarFrioPaso,
@@ -23,7 +24,7 @@ import {
   CircleDot,
   AlertTriangle,
 } from 'lucide-react'
-import type { FrioPaso, FrioPasoPreview } from '../api/types'
+import type { FrioMetricasPaso, FrioPaso, FrioPasoPreview } from '../api/types'
 
 /**
  * The review screen of the cold campaigns.
@@ -63,6 +64,25 @@ export function FrioCampanasPage() {
 
   const pasos = detalle?.pasos ?? []
   const paso = useMemo(() => pasos.find((p) => p.id === pasoId) ?? pasos[0] ?? null, [pasos, pasoId])
+
+  // The drill-down of a number: WHO are those. The totals of the campaign
+  // do not say which step they belong to, and a number without a name
+  // behind it does not say what to do.
+  const [detalleEmbudo, setDetalleEmbudo] = useState<{
+    tipo: string
+    paso_id: number
+    titulo: string
+  } | null>(null)
+
+  const { data: detalleDatos, isLoading: loadingDetalleEmbudo } = useQuery({
+    queryKey: ['frio', 'campania', campaniaId, 'detalle', detalleEmbudo?.tipo, detalleEmbudo?.paso_id],
+    queryFn: () =>
+      getFrioCampaniaDetalle(campaniaId as number, {
+        tipo: detalleEmbudo!.tipo,
+        paso_id: detalleEmbudo!.paso_id,
+      }),
+    enabled: campaniaId !== null && detalleEmbudo !== null,
+  })
 
   useEffect(() => {
     if (paso && paso.id !== pasoId) {
@@ -243,6 +263,25 @@ export function FrioCampanasPage() {
                   />
                 </div>
 
+                {detalle?.metricas_paso && detalle.metricas_paso.length > 0 && (
+                  <EmbudoPorPaso
+                    metricas={detalle.metricas_paso}
+                    onAbrir={(tipo, pasoId, titulo) =>
+                      setDetalleEmbudo({ tipo, paso_id: pasoId, titulo })
+                    }
+                  />
+                )}
+
+                {detalleEmbudo && (
+                  <DetalleEmbudo
+                    titulo={detalleEmbudo.titulo}
+                    loading={loadingDetalleEmbudo}
+                    total={detalleDatos?.total ?? 0}
+                    items={detalleDatos?.items ?? []}
+                    onCerrar={() => setDetalleEmbudo(null)}
+                  />
+                )}
+
                 {detalle.campania.diagnostico_url && (
                   <p className="text-xs text-slate-400">
                     Enlace del diagnóstico:{' '}
@@ -264,7 +303,7 @@ export function FrioCampanasPage() {
                   Secuencia ({pasos.length} pasos)
                 </h3>
 
-                {pasos.map((p) => (
+                {pasos.map((p, i) => (
                   <div
                     key={p.id}
                     className={`rounded-xl border p-4 transition-colors ${
@@ -280,7 +319,7 @@ export function FrioCampanasPage() {
                       >
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-xs font-mono text-slate-500">
-                            #{p.orden}
+                            Paso {i + 1}
                           </span>
                           <span className="text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-300">
                             día {p.espera_dias}
@@ -355,6 +394,206 @@ function Metrica({
 /** A count with the thousands separator of the country. */
 function n(valor: number): string {
   return valor.toLocaleString('es-CO')
+}
+
+/**
+ * A date as "17 dic".
+ *
+ * It reads the string the API sends ("2026-12-17 00:00:00") without
+ * building a Date: the browser would shift it to its own zone and a step
+ * scheduled for the 17th could show as the 16th.
+ */
+function diaCorto(fecha: string): string {
+  const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+  const dia = Number(fecha.slice(8, 10))
+  const mes = Number(fecha.slice(5, 7))
+  if (!dia || !mes) return ''
+  return `${dia} ${meses[mes - 1]}`
+}
+
+/**
+ * The funnel of each step.
+ *
+ * The campaign totals ("192 enviados") do not say which step they belong
+ * to, and that is the question the screen is asked: a step that fails
+ * (a copy with a hole, a rejected mailbox) looks exactly like a step that
+ * works. Every number here is a door: click it and the screen says WHO.
+ */
+function EmbudoPorPaso({
+  metricas,
+  onAbrir,
+}: {
+  metricas: FrioMetricasPaso[]
+  onAbrir: (tipo: string, pasoId: number, titulo: string) => void
+}) {
+  const columnas: Array<{
+    clave: keyof FrioMetricasPaso
+    titulo: string
+    tipo: string
+    color: string
+  }> = [
+    { clave: 'enviados', titulo: 'Enviados', tipo: 'correo_enviado', color: 'text-slate-100' },
+    { clave: 'aperturas', titulo: 'Aperturas', tipo: 'apertura', color: 'text-teal-300' },
+    { clave: 'clics', titulo: 'Clics', tipo: 'clic', color: 'text-teal-300' },
+    { clave: 'respuestas', titulo: 'Respuestas', tipo: 'respuesta', color: 'text-teal-300' },
+    { clave: 'bajas', titulo: 'Bajas', tipo: 'baja', color: 'text-rose-300' },
+    { clave: 'rebotes', titulo: 'Rebotes', tipo: 'rebote', color: 'text-rose-300' },
+    { clave: 'contenido_incompleto', titulo: 'Copias rotas', tipo: 'contenido_incompleto', color: 'text-amber-300' },
+  ]
+
+  return (
+    <div className="mt-4 rounded-xl border border-slate-700 bg-slate-900/40 overflow-hidden">
+      <div className="px-4 py-2 border-b border-slate-800 flex items-center justify-between">
+        <h4 className="text-xs font-semibold text-slate-300 uppercase tracking-wide">
+          Embudo por paso
+        </h4>
+        <span className="text-[11px] text-slate-500">
+          Toca un número para ver quién está detrás
+        </span>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-[11px] uppercase text-slate-500 border-b border-slate-800">
+              <th className="text-left font-medium px-4 py-2">Paso</th>
+              {columnas.map((c) => (
+                <th key={c.titulo} className="text-right font-medium px-3 py-2 whitespace-nowrap">
+                  {c.titulo}
+                </th>
+              ))}
+              <th className="text-right font-medium px-3 py-2 whitespace-nowrap">Pendientes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {metricas.map((m, i) => (
+              <tr key={m.paso_id} className="border-b border-slate-800/60 last:border-0">
+                <td className="px-4 py-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {/*
+                      The sequence is numbered 1..N, NOT by the stored
+                      `orden`: that one starts at 2 because the first slot
+                      was the authorization step, and reading "#3" for the
+                      SECOND email made the owner think a step was skipped.
+                    */}
+                    <span className="text-xs font-mono text-slate-500 whitespace-nowrap">
+                      Paso {i + 1}
+                    </span>
+                    <span className="text-slate-300 truncate max-w-[22rem]" title={m.asunto}>
+                      {m.asunto}
+                    </span>
+                  </div>
+                </td>
+                {columnas.map((c) => {
+                  const valor = Number(m[c.clave] ?? 0)
+                  return (
+                    <td key={c.titulo} className="px-3 py-2 text-right">
+                      {valor > 0 ? (
+                        <button
+                          onClick={() => onAbrir(c.tipo, m.paso_id, `${c.titulo} · paso ${i + 1}`)}
+                          className={`${c.color} hover:underline underline-offset-2 font-medium tabular-nums`}
+                          title={`Ver los ${valor} de ${c.titulo.toLowerCase()} del paso ${i + 1}`}
+                        >
+                          {n(valor)}
+                        </button>
+                      ) : (
+                        <span className="text-slate-600 tabular-nums">0</span>
+                      )}
+                    </td>
+                  )
+                })}
+                <td className="px-3 py-2 text-right text-slate-400 tabular-nums whitespace-nowrap">
+                  {n(m.pendientes)}
+                  {m.listos > 0 && (
+                    <span className="ml-1 text-[11px] text-teal-400" title="Listos para salir ahora">
+                      ({n(m.listos)} listos)
+                    </span>
+                  )}
+                  {/*
+                    A step with 0 sent is not a failure: it is a date. The
+                    screen says when its people go out.
+                  */}
+                  {m.pendientes > m.listos && m.proximo && (
+                    <span className="ml-1 text-[11px] text-slate-500" title={`Salen el ${m.proximo}`}>
+                      · {diaCorto(m.proximo)}
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+/** WHO is behind a number: the drill-down. */
+function DetalleEmbudo({
+  titulo,
+  loading,
+  total,
+  items,
+  onCerrar,
+}: {
+  titulo: string
+  loading: boolean
+  total: number
+  items: Array<{
+    evento_id: number
+    email: string | null
+    empresa: string | null
+    paso: number | null
+    ts: string
+    motivo: string | null
+    codigo: string | null
+  }>
+  onCerrar: () => void
+}) {
+  return (
+    <div className="mt-3 rounded-xl border border-slate-700 bg-slate-900/60 p-4">
+      <div className="flex items-center justify-between mb-3">
+        <h4 className="text-sm font-semibold text-slate-200">
+          {titulo}
+          <span className="ml-2 text-xs font-normal text-slate-500">
+            {loading ? 'cargando…' : `${n(total)} en total`}
+          </span>
+        </h4>
+        <button onClick={onCerrar} className="text-slate-500 hover:text-slate-300" title="Cerrar">
+          <X size={16} />
+        </button>
+      </div>
+
+      {!loading && items.length === 0 && (
+        <p className="text-xs text-slate-500">No hay registros de este tipo en este paso.</p>
+      )}
+
+      <ul className="divide-y divide-slate-800 max-h-80 overflow-y-auto">
+        {items.map((item) => (
+          <li key={item.evento_id} className="py-2 text-xs">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-slate-200 truncate">
+                  {item.email ?? '—'}
+                  {item.empresa && <span className="text-slate-500"> · {item.empresa}</span>}
+                </p>
+                {(item.motivo || item.codigo) && (
+                  <p className="text-slate-500 mt-0.5">
+                    {item.codigo && <span className="text-rose-400 mr-1">{item.codigo}</span>}
+                    {item.motivo}
+                  </p>
+                )}
+              </div>
+              <div className="text-right text-slate-600 whitespace-nowrap">
+                {item.paso !== null && <div>paso {item.paso}</div>}
+                <div>{item.ts.replace('T', ' ').slice(0, 16)}</div>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
 }
 
 /** The copy editor of a step: what the email will say. */

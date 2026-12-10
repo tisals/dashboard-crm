@@ -38,6 +38,7 @@ import type {
   UserAppPermisos,
   FrioCampania,
   FrioCampaniaDetalle,
+  FrioDetalleRespuesta,
   FrioPaso,
   FrioPasoPreview,
   FrioCuentaCorreo,
@@ -966,6 +967,27 @@ export async function getFrioCampania(id: number): Promise<FrioCampaniaDetalle> 
   const { data } = await crmApi.get<ApiResponse<FrioCampaniaDetalle>>(`/frio/campanias/${id}`)
   if (!data.success || !data.data) {
     throw new Error(data.error ?? 'Error al obtener la campaña')
+  }
+  return data.data
+}
+
+/**
+ * WHO is behind a number of the funnel (the bounces, the unsubscribes).
+ *
+ * The totals say "3 rebotes"; the owner asks the next question, and this
+ * is the answer: the address, the company, the step and the reason the
+ * provider gave.
+ */
+export async function getFrioCampaniaDetalle(
+  id: number,
+  params: { tipo: string; paso_id?: number | null; limit?: number },
+): Promise<FrioDetalleRespuesta> {
+  const { data } = await crmApi.get<ApiResponse<FrioDetalleRespuesta>>(
+    `/frio/campanias/${id}/detalle`,
+    { params: { ...params, paso_id: params.paso_id ?? undefined } },
+  )
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'Error al obtener el detalle')
   }
   return data.data
 }
