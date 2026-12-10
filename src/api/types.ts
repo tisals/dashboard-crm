@@ -951,6 +951,37 @@ export interface FrioDetalleRespuesta {
   items: FrioDetalleItem[]
 }
 
+/** One step of the ladder of a campaign. */
+export interface FrioPasoPlan {
+  paso_id: number
+  orden: number
+  asunto: string
+  /** The date it goes out (null when the campaign has no plan). */
+  fecha: string | null
+}
+
+/** The volume of one day of the plan. */
+export interface FrioDiaPlan {
+  fecha: string
+  personas: number
+  /** How many of them, by step. */
+  pasos: Record<string, number>
+}
+
+/** The rhythm of a campaign: how fast its steps go out. */
+export interface FrioPlan {
+  activo: boolean
+  /** Working days between the steps of this campaign. */
+  intervalo_dias: number | null
+  /** The date of the anchor step. */
+  fecha_inicio: string | null
+  /** The order of the anchor step inside the sequence. */
+  orden_inicio: number | null
+  escalera: FrioPasoPlan[]
+  /** What goes out each day, if nobody answers. */
+  proyeccion: FrioDiaPlan[]
+}
+
 export interface FrioCampaniaDetalle {
   campania: FrioCampania
   pasos: FrioPaso[]
@@ -975,6 +1006,8 @@ export interface FrioCampaniaDetalle {
   }
   /** The funnel of each step: the totals do not say which step they are. */
   metricas_paso?: FrioMetricasPaso[]
+  /** The rhythm of the campaign: how fast its steps go out. */
+  plan?: FrioPlan
 }
 
 /** The copy with the placeholders already resolved. */

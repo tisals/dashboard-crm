@@ -40,6 +40,8 @@ import type {
   FrioCampaniaDetalle,
   FrioDetalleRespuesta,
   FrioPaso,
+  FrioPasoPlan,
+  FrioPlan,
   FrioPasoPreview,
   FrioCuentaCorreo,
   FrioCuentaCorreoCreate,
@@ -967,6 +969,29 @@ export async function getFrioCampania(id: number): Promise<FrioCampaniaDetalle> 
   const { data } = await crmApi.get<ApiResponse<FrioCampaniaDetalle>>(`/frio/campanias/${id}`)
   if (!data.success || !data.data) {
     throw new Error(data.error ?? 'Error al obtener la campaña')
+  }
+  return data.data
+}
+
+/**
+ * Sets the rhythm of the campaign.
+ *
+ * A pilot that has to close in days instead of weeks needs its steps to go
+ * out faster. The plan says how many working days between them and in which
+ * date the first step that still has people waiting goes out; from there the
+ * ladder follows, one step at a time, and the people who are waiting are
+ * reprogrammed with it.
+ */
+export async function setFrioCampaniaPlan(
+  id: number,
+  payload: { cada: number | null; inicio?: string | null },
+): Promise<{ plan: FrioPlan; escalera: FrioPasoPlan[] }> {
+  const { data } = await crmApi.put<ApiResponse<{ plan: FrioPlan; escalera: FrioPasoPlan[] }>>(
+    `/frio/campanias/${id}/plan`,
+    payload,
+  )
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'Error al fijar el ritmo de la campaña')
   }
   return data.data
 }

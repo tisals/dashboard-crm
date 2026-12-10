@@ -4,6 +4,7 @@ import {
   getFrioCampanias,
   getFrioCampania,
   getFrioCampaniaDetalle,
+  setFrioCampaniaPlan,
   updateFrioPaso,
   aprobarFrioPaso,
   rechazarFrioPaso,
@@ -24,7 +25,7 @@ import {
   CircleDot,
   AlertTriangle,
 } from 'lucide-react'
-import type { FrioMetricasPaso, FrioPaso, FrioPasoPreview } from '../api/types'
+import type { FrioMetricasPaso, FrioPaso, FrioPasoPreview, FrioPlan } from '../api/types'
 
 /**
  * The review screen of the cold campaigns.
@@ -93,6 +94,29 @@ export function FrioCampanasPage() {
   const invalidar = () => {
     queryClient.invalidateQueries({ queryKey: ['frio'] })
   }
+
+  // The rhythm of the campaign: how fast its steps go out. The inputs are
+  // filled with the plan of the campaign, and they only change when the
+  // plan of the server changes (not while the person is writing).
+  const [cada, setCada] = useState(1)
+  const [inicio, setInicio] = useState('')
+
+  useEffect(() => {
+    const planActual = detalle?.plan
+    if (!planActual) return
+    setCada(planActual.intervalo_dias ?? 1)
+    setInicio(planActual.fecha_inicio ?? hoy())
+  }, [detalle?.plan?.intervalo_dias, detalle?.plan?.fecha_inicio])
+
+  const guardarPlan = useMutation({
+    mutationFn: (payload: { cada: number | null; inicio?: string | null }) =>
+      setFrioCampaniaPlan(campaniaId as number, payload),
+    onSuccess: () => {
+      showToast('Ritmo de la campaña actualizado', 'success')
+      invalidar()
+    },
+    onError: (e: Error) => showToast(e.message, 'error'),
+  })
 
   const activar = useMutation({
     mutationFn: () => activarFrioCampania(campaniaId as number),
@@ -282,6 +306,18 @@ export function FrioCampanasPage() {
                   />
                 )}
 
+                {detalle.plan && (
+                  <PlanEnvio
+                    plan={detalle.plan}
+                    cada={cada}
+                    setCada={setCada}
+                    inicio={inicio}
+                    setInicio={setInicio}
+                    onAplicar={(payload) => guardarPlan.mutate(payload)}
+                    pendiente={guardarPlan.isPending}
+                  />
+                )}
+
                 {detalle.campania.diagnostico_url && (
                   <p className="text-xs text-slate-400">
                     Enlace del diagnóstico:{' '}
@@ -394,6 +430,19 @@ function Metrica({
 /** A count with the thousands separator of the country. */
 function n(valor: number): string {
   return valor.toLocaleString('es-CO')
+}
+
+/**
+ * Today, as the input of a date wants it.
+ *
+ * It reads the LOCAL day: `toISOString` would give the day of the other
+ * side of the planet when the evening falls.
+ */
+function hoy(): string {
+  const ahora = new Date()
+  const mes = String(ahora.getMonth() + 1).padStart(2, '0')
+  const dia = String(ahora.getDate()).padStart(2, '0')
+  return `${ahora.getFullYear()}-${mes}-${dia}`
 }
 
 /**
@@ -528,8 +577,144 @@ function EmbudoPorPaso({
   )
 }
 
-/** WHO is behind a number: the drill-down. */
-function DetalleEmbudo({
+/**
+ * The rhythm of the campaign: how fast its steps go out.
+ *
+ * The wait between steps lived in each step, so a pilot that had to close
+ * in days instead of weeks needed its sequence rewritten by hand. Here the
+ * CAMPAIGN carries the rhythm: how many working days between its steps and
+ * in which date the first step that still has people waiting goes out.
+ *
+ * The screen also says what each day will carry: the ones that receive the
+ * second email today are waiting for the third one tomorrow, and that
+ * volume is the one that has to fit in the daily budget of the mailboxes.
+ */
+function PlanEnvio({
+  plan,
+  cada,
+  setCada,
+  inicio,
+  setInicio,
+  onAplicar,
+  pendiente,
+}: {
+  plan: FrioPlan
+  cada: number
+  setCada: (v: number) => void
+  inicio: string
+  setInicio: (v: string) => void
+  onAplicar: (payload: { cada: number | null; inicio?: string | null }) => void
+  pendiente: boolean
+}) {
+  return (
+    <div className="mt-4 rounded-xl border border-slate-700 bg-slate-900/40 p-4">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <h4 className="text-xs font-semibold text-slate-300 uppercase tracking-wide">
+          Ritmo de envío
+        </h4>
+        <span className="text-[11px] text-slate-500">
+          {plan.activo
+            ? `cada ${plan.intervalo_dias} día(s) hábil(es) desde ${plan.fecha_inicio}`
+            : 'manda la espera de cada paso'}
+        </span>
+      </div>
+
+      {/* The ladder: the step and the date it goes out */}
+      {plan.activo && plan.escalera.some((p) => p.fecha) && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {plan.escalera
+            .filter((p) => p.fecha)
+            .map((p) => (
+              <span
+                key={p.paso_id}
+                className="text-[11px] px-2 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300"
+                title={p.asunto}
+              >
+                paso {p.orden} · {diaCorto(p.fecha as string)}
+              </span>
+            ))}
+        </div>
+      )}
+
+      {/* What each day carries */}
+      {plan.activo && plan.proyeccion.length > 0 && (
+        <div className="mt-3">
+          <p className="text-[11px] uppercase text-slate-500 mb-1">Qué sale cada día</p>
+          <ul className="flex flex-wrap gap-2">
+            {plan.proyeccion.map((dia) => (
+              <li
+                key={dia.fecha}
+                className="text-[11px] px-2 py-1 rounded-full bg-teal-900/40 border border-teal-800 text-teal-200"
+              >
+                {diaCorto(dia.fecha)} · {n(dia.personas)}
+                {Object.keys(dia.pasos).length > 0 && (
+                  <span className="text-slate-400">
+                    {' '}
+                    (
+                    {Object.entries(dia.pasos)
+                      .map(([orden, n]) => `#${orden} (${n})`)
+                      .join(', ')}
+                    )
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* The knob */}
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <label className="text-xs text-slate-400">
+          <span className="block mb-1">Cada cuántos días hábiles</span>
+          <input
+            type="number"
+            min={1}
+            max={30}
+            value={cada}
+            onChange={(e) => setCada(Number(e.target.value))}
+            className="w-24 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-sm text-slate-100"
+          />
+        </label>
+
+        <label className="text-xs text-slate-400">
+          <span className="block mb-1">El primer paso que tiene gente, sale el</span>
+          <input
+            type="date"
+            value={inicio}
+            onChange={(e) => setInicio(e.target.value)}
+            className="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-sm text-slate-100"
+          />
+        </label>
+
+        <button
+          onClick={() => onAplicar({ cada, inicio })}
+          disabled={pendiente}
+          className="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white text-sm rounded-lg disabled:opacity-50"
+        >
+          {pendiente ? 'Aplicando…' : 'Aplicar'}
+        </button>
+
+        {plan.activo && (
+          <button
+            onClick={() => onAplicar({ cada: null })}
+            disabled={pendiente}
+            className="px-3 py-1.5 border border-slate-700 text-slate-300 text-sm rounded-lg hover:bg-slate-800 disabled:opacity-50"
+          >
+            Quitar el plan
+          </button>
+        )}
+      </div>
+
+      <p className="text-[11px] text-slate-500 mt-2">
+        Al aplicar, los que están esperando salen reprogramados con estas fechas. Los fines de
+        semana no cuentan: el lunes siguiente es el día hábil siguiente.
+      </p>
+    </div>
+  )
+}
+
+/** WHO is behind a number: the drill-down. */function DetalleEmbudo({
   titulo,
   loading,
   total,
