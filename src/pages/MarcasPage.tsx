@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
-import { getMarcas, deleteEntidad, createContacto } from '../api/crmApi'
+import { getMarcas, deleteEntidad, getContactos } from '../api/crmApi'
 import { SlidePanel } from '../components/SlidePanel'
 import { MarcaFormModal } from '../components/MarcaFormModal'
 import { ContactoFormModal } from '../components/ContactoFormModal'
@@ -31,6 +31,16 @@ export function MarcasPage() {
   const marcas = data?.data?.data ?? []
   const total = data?.data?.total ?? 0
   const totalPages = Math.ceil(total / perPage)
+
+  // The follow-up needs a CONTACT: the modal registers the action on the
+  // contact of the company, not on the company.
+  const { data: contactosMarca } = useQuery({
+    queryKey: ['contactos', 'marca', seguimientoMarca?.id],
+    queryFn: () => getContactos({ entidad_id: seguimientoMarca!.id, per_page: 1 }),
+    enabled: !!seguimientoMarca,
+  })
+
+  const contactoMarca = contactosMarca?.data?.data?.[0]
 
   const deleteMutation = useMutation({
     mutationFn: (id: number) => deleteEntidad(id),
@@ -185,9 +195,14 @@ export function MarcasPage() {
         />
       )}
 
-      {seguimientoMarca && (
+      {seguimientoMarca && contactoMarca && (
         <SeguimientoModal
           entidadId={seguimientoMarca.id}
+          contactoId={contactoMarca.id}
+          contactoNombre={
+            [contactoMarca.nombres, contactoMarca.apellidos].filter(Boolean).join(' ') ||
+            seguimientoMarca.nombre
+          }
           onClose={() => setSeguimientoMarca(null)}
           onLogged={() => {
             queryClient.invalidateQueries({ queryKey: ['marcas'] })

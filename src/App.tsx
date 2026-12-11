@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ThemeProvider } from './context/ThemeContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
+import { FiltroTenantProvider } from './context/FiltroTenantContext'
 import { Sidebar } from './components/layout/Sidebar'
 import { BottomNav } from './components/layout/BottomNav'
 import { Header } from './components/layout/Header'
@@ -14,6 +15,8 @@ import { DirectorioPage } from './pages/DirectorioPage'
 import { CRMPage } from './pages/CRMPage'
 import { CRMLayout } from './pages/CRMLayout'
 import { PipelineAdmin } from './pages/PipelineAdmin'
+import BotSessionsIndexPage from './pages/bot-sessions/BotSessionsIndexPage'
+import BotSessionDetailPage from './pages/bot-sessions/BotSessionDetailPage'
 import { OperacionesPage, FinanzasPage, TalentosPage } from './pages/ModulosPages'
 import { SeguridadDashboardPage } from './pages/SeguridadDashboardPage'
 import { MarcasPage } from './pages/MarcasPage'
@@ -23,6 +26,8 @@ import { CiudadesPage } from './pages/CiudadesPage'
 import { ProductosPage } from './pages/ProductosPage'
 import { MaestrosPage } from './pages/MaestrosPage'
 import { SeguimientosPage } from './pages/SeguimientosPage'
+import { FrioCampanasPage } from './pages/FrioCampanasPage'
+import { FrioCuentasPage } from './pages/FrioCuentasPage'
 import { SeguimientoCalendarioPage } from './pages/SeguimientoCalendarioPage'
 import { PersonasPage } from './pages/PersonasPage'
 import { AppsPorEntidadPage } from './pages/AppsPorEntidadPage'
@@ -45,18 +50,20 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <AuthProvider>
-          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-            <Routes>
-              {/* Public routes */}
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
-              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <FiltroTenantProvider>
+            <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+              <Routes>
+                {/* Public routes */}
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
-              {/* Protected routes */}
-              <Route path="/*" element={<ProtectedLayout />} />
-            </Routes>
-            <ToastContainer />
-          </BrowserRouter>
+                {/* Protected routes */}
+                <Route path="/*" element={<ProtectedLayout />} />
+              </Routes>
+              <ToastContainer />
+            </BrowserRouter>
+          </FiltroTenantProvider>
         </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>
@@ -111,7 +118,11 @@ function ProtectedLayout() {
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="pipelines" element={<PipelineAdmin />} />
               <Route path="oportunidad" element={<CRMPage />} />
+              <Route path="frio" element={<FrioCampanasPage />} />
+              <Route path="frio/cuentas" element={<FrioCuentasPage />} />
             </Route>
+            <Route path="/bot-sessions" element={<BotSessionsIndexPage />} />
+            <Route path="/bot-sessions/:key" element={<BotSessionDetailPage />} />
             <Route path="/operaciones" element={<OperacionesPage />} />
             <Route path="/finanzas" element={<FinanzasPage />} />
             <Route path="/talento" element={<TalentosPage />} />

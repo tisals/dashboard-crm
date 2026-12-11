@@ -7,6 +7,8 @@ import {
   Target,
 } from 'lucide-react'
 import { getDashboard, getUsuarios } from '../api/crmApi'
+import { useFiltroTenant } from '../context/FiltroTenantContext'
+import { BannerFiltroTenant } from '../components/BannerFiltroTenant'
 import type { DashboardData } from '../api/types'
 import {
   Bar,
@@ -51,6 +53,23 @@ function toNumber(value: number | string): number {
   return typeof value === 'string' ? parseFloat(value) || 0 : value
 }
 
+/**
+ * The value of a tooltip of Recharts.
+ *
+ * It can be a single value or a list of them (when the chart has more
+ * than one series in the same tooltip), and the label of the series
+ * decides what is shown.
+ */
+type ValorDeTooltip = number | string | (string | number)[]
+
+function valorNumerico(value: ValorDeTooltip): number {
+  if (Array.isArray(value)) {
+    return toNumber(value[0] ?? 0)
+  }
+
+  return toNumber(value)
+}
+
 function currency(value: number | string) {
   const num = toNumber(value)
   return `$${num.toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
@@ -65,6 +84,7 @@ export function DashboardPage() {
   const [comercialId, setComercialId] = useState<number | undefined>()
   const [fechaInicio, setFechaInicio] = useState(defaultStart)
   const [fechaFin, setFechaFin] = useState(defaultEnd)
+  const filtroTenant = useFiltroTenant()
 
   const { data: usuariosData } = useQuery({
     queryKey: ['usuarios'],
@@ -72,7 +92,14 @@ export function DashboardPage() {
   })
   const usuarios = usuariosData?.data?.data ?? []
 
-  const filtros = { comercial_id: comercialId, fecha_inicio: fechaInicio || undefined, fecha_fin: fechaFin || undefined }
+  // The entity filter of the header applies here too: the banner says
+  // "you are seeing only X", so the numbers have to be X's.
+  const filtros = {
+    comercial_id: comercialId,
+    fecha_inicio: fechaInicio || undefined,
+    fecha_fin: fechaFin || undefined,
+    tenant_id: filtroTenant.tenantId ?? undefined,
+  }
 
   const { data, isLoading, error } = useQuery<DashboardData>({
     queryKey: ['dashboard', filtros],
@@ -149,6 +176,8 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      <BannerFiltroTenant />
+
       {/* Page title */}
       <div>
         <h1 className="text-2xl font-bold text-slate-50">Dashboard</h1>
@@ -198,6 +227,21 @@ export function DashboardPage() {
         )}
       </div>
 
+      {/* The company exists but has nothing recorded: saying it is the
+          difference between "it is empty" and "the filter is broken". */}
+      {data?._sin_actividad && (
+        <div className="p-5 rounded-xl border border-slate-700 bg-slate-800/60">
+          <p className="text-slate-200 font-medium">
+            {filtroTenant.tenantNombre ?? 'Esta marca'} no tiene actividad registrada en el CRM.
+          </p>
+          <p className="text-sm text-slate-400 mt-1">
+            Sin oportunidades, sin contactos y sin seguimientos: los ceros de arriba son los
+            reales. Si esperabas ver algo, es posible que sea una de las marcas de la casa
+            (no son clientes) o que la empresa todavia no tenga movimiento.
+          </p>
+        </div>
+      )}
+
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {kpiItems.map((item) => {
@@ -226,7 +270,7 @@ export function DashboardPage() {
                 <XAxis dataKey="mes" tick={{ fill: '#94a3b8', fontSize: 12 }} axisLine={{ stroke: '#334155' }} />
                 <YAxis yAxisId="left" tick={{ fill: '#94a3b8', fontSize: 12 }} axisLine={{ stroke: '#334155' }} width={30} />
                 <YAxis yAxisId="right" orientation="right" tick={{ fill: '#94a3b8', fontSize: 12 }} axisLine={{ stroke: '#334155' }} width={60} tickFormatter={v => `$${(v / 1000).toLocaleString('de-DE')}`} />
-                <Tooltip contentStyle={tooltipStyle} formatter={(value, name) => name === 'Ventas' ? [currency(value), name] : [value, name]} labelFormatter={label => label} />
+                <Tooltip contentStyle={tooltipStyle} formatter={(value, name) => name === 'Ventas' ? [currency(valorNumerico(value as ValorDeTooltip)), name] : [value, name]} labelFormatter={label => label} />
                 <Bar yAxisId="left" dataKey="clientes" fill="#8b5cf6" radius={[4, 4, 0, 0]} name="Clientes" />
                 <Line yAxisId="right" type="monotone" dataKey="ventas" stroke="#14b8a6" strokeWidth={2} dot={false} name="Ventas" />
               </ComposedChart>
@@ -244,7 +288,7 @@ export function DashboardPage() {
                 <XAxis dataKey="mes" tick={{ fill: '#94a3b8', fontSize: 12 }} axisLine={{ stroke: '#334155' }} />
                 <YAxis yAxisId="left" tick={{ fill: '#94a3b8', fontSize: 12 }} axisLine={{ stroke: '#334155' }} width={30} />
                 <YAxis yAxisId="right" orientation="right" tick={{ fill: '#94a3b8', fontSize: 12 }} axisLine={{ stroke: '#334155' }} width={65} tickFormatter={v => `$${(v / 1000).toLocaleString('de-DE')}`} />
-                <Tooltip contentStyle={tooltipStyle} formatter={(value, name) => name === 'Monto' ? [currency(value), name] : [value, name]} labelFormatter={label => label} />
+                <Tooltip contentStyle={tooltipStyle} formatter={(value, name) => name === 'Monto' ? [currency(valorNumerico(value as ValorDeTooltip)), name] : [value, name]} labelFormatter={label => label} />
                 <Bar yAxisId="left" dataKey="prospectos" fill="#8b5cf6" radius={[4, 4, 0, 0]} name="Prospectos" />
                 <Line yAxisId="right" type="monotone" dataKey="monto" stroke="#f59e0b" strokeWidth={2} dot={false} name="Monto" />
               </ComposedChart>

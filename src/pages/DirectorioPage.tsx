@@ -13,6 +13,7 @@ import {
   MapPin,
   MessageSquare,
   UserPlus,
+  Sparkles,
 } from 'lucide-react';
 import {
   getEntidades,
@@ -22,6 +23,9 @@ import {
   deleteContacto,
   deleteEntidad,
   getEntidadUsuarios,
+  enriquecerEntidad,
+  enriquecerVarias,
+  updateEntidad,
 } from '../api/crmApi';
 import { useAuth } from '../context/AuthContext';
 import { ContactCard } from '../components/ContactCard';
@@ -32,8 +36,10 @@ import { SeguimientoModal } from '../components/SeguimientoModal';
 import { SlidePanel } from '../components/SlidePanel';
 import { ReasignarOportunidadModal } from '../components/ReasignarOportunidadModal';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { EnriquecimientoPanel, estaActiva, riesgoVariant } from '../components/EnriquecimientoPanel';
+import { HomonimiaModal } from '../components/HomonimiaModal';
 import { showToast } from '../components/Toast';
-import type { Contacto, Entidad, Oportunidad, Usuario } from '../api/types';
+import type { Contacto, Entidad, EntidadCreate, Oportunidad, Usuario } from '../api/types';
 
 const PER_PAGE = 50;
 
@@ -43,6 +49,7 @@ export function DirectorioPage() {
   const [searchParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [estadoFilter, setEstadoFilter] = useState('Prospecto,Cliente');
+  const [enrichmentFilter, setEnrichmentFilter] = useState('');
   const [sortBy, setSortBy] = useState('created_at');
   const [sortOrder, setSortOrder] = useState('desc');
   const [selectedEntityId, setSelectedEntityId] = useState<number | null>(null);
@@ -57,6 +64,9 @@ export function DirectorioPage() {
   const [contactToDelete, setContactToDelete] = useState<Contacto | null>(null);
   const [deletingContact, setDeletingContact] = useState(false);
   const [entityToDelete, setEntityToDelete] = useState<Entidad | null>(null);
+  const [homonimiaEntidad, setHomonimiaEntidad] = useState<Entidad | null>(null);
+  const [reenriquecerMasivo, setReenriquecerMasivo] = useState(false);
+  const [darDeBajaEntidad, setDarDeBajaEntidad] = useState<Entidad | null>(null);
   const queryClient = useQueryClient();
 
   /* ----------   AUTH   ---------- */
@@ -70,6 +80,45 @@ export function DirectorioPage() {
       queryClient.invalidateQueries({ queryKey: ['entidades'] });
       setSelectedEntityId(null);
       setDetailOpen(false);
+    },
+  });
+
+  const enriquecerMut = useMutation({
+    mutationFn: enriquecerEntidad,
+    onSuccess: () => {
+      showToast('Enriquecimiento encolado', 'success');
+      queryClient.invalidateQueries({ queryKey: ['entidades'] });
+    },
+    onError: (err: unknown) => {
+      showToast(err instanceof Error ? err.message : 'No se pudo encolar', 'error');
+    },
+  });
+
+  const reenriquecerMasivoMut = useMutation({
+    mutationFn: () => enriquecerVarias({ estado: 'failed' }),
+    onSuccess: (response) => {
+      const encolados = response.data?.encolados ?? 0;
+      showToast(`${encolados} entidades reencoladas`, 'success');
+      setReenriquecerMasivo(false);
+      queryClient.invalidateQueries({ queryKey: ['entidades'] });
+    },
+    onError: (err: unknown) => {
+      showToast(err instanceof Error ? err.message : 'No se pudo encolar', 'error');
+    },
+  });
+
+  // The company is not active in the registry: it is deactivated in the
+  // CRM so nobody keeps working on it.
+  const darDeBajaMut = useMutation({
+    mutationFn: (entidad: Entidad) =>
+      updateEntidad(entidad.id, { estado: 'Inactivo' } as Partial<EntidadCreate>),
+    onSuccess: () => {
+      showToast('Empresa dada de baja', 'success');
+      setDarDeBajaEntidad(null);
+      queryClient.invalidateQueries({ queryKey: ['entidades'] });
+    },
+    onError: (err: unknown) => {
+      showToast(err instanceof Error ? err.message : 'No se pudo dar de baja', 'error');
     },
   });
 
@@ -98,11 +147,12 @@ export function DirectorioPage() {
     hasNextPage,
     fetchNextPage,
   } = useInfiniteQuery({
-    queryKey: ['entidades', search, estadoFilter, sortBy, sortOrder],
+    queryKey: ['entidades', search, estadoFilter, enrichmentFilter, sortBy, sortOrder],
     queryFn: async ({ pageParam = 1 }) => {
       return await getEntidades({
         search: search || undefined,
         estado: estadoFilter || undefined,
+        enrichment_status: enrichmentFilter || undefined,
         sort_by: sortBy,
         sort_order: sortOrder,
         per_page: PER_PAGE,
@@ -198,18 +248,30 @@ export function DirectorioPage() {
             <h1 className="text-2xl font-bold text-slate-50">Directorio</h1>
             <p className="text-slate-400">Empresas y organizaciones</p>
           </div>
-          <button
-            onClick={() => setShowEntidadForm(true)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-500 text-white font-medium rounded-xl transition-colors"
-          >
-            <Plus size={18} />
-            Nueva Entidad
-          </button>
+          <div className="flex items-center gap-2">
+            {isAdmin && (
+              <button
+                onClick={() => setReenriquecerMasivo(true)}
+                className="flex items-center gap-2 px-4 py-2.5 bg-slate-700 hover:bg-slate-600 text-slate-100 font-medium rounded-xl transition-colors"
+                title="Volver a buscar en el registro las entidades que no están en él"
+              >
+                <Sparkles size={18} />
+                Reenriquecer las no encontradas
+              </button>
+            )}
+            <button
+              onClick={() => setShowEntidadForm(true)}
+              className="flex items-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-500 text-white font-medium rounded-xl transition-colors"
+            >
+              <Plus size={18} />
+              Nueva Entidad
+            </button>
+          </div>
         </div>
 
         {/* Search & Filters */}
-        <div className="flex gap-4 mt-6">
-          <div className="flex-1 relative">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-6">
+          <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
             <input
               type="text"
@@ -222,7 +284,7 @@ export function DirectorioPage() {
           <select
             value={estadoFilter}
             onChange={(e) => setEstadoFilter(e.target.value)}
-            className="px-4 py-2.5 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500 min-w-[180px]"
+            className="px-4 py-2.5 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500"
           >
             <option value="Prospecto,Cliente">Prospectos y Clientes</option>
             <option value="Prospecto">Solo Prospectos</option>
@@ -232,13 +294,24 @@ export function DirectorioPage() {
             <option value="">Todos</option>
           </select>
           <select
+            value={enrichmentFilter}
+            onChange={(e) => setEnrichmentFilter(e.target.value)}
+            className="px-4 py-2.5 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500"
+          >
+            <option value="">Enriquecimiento: todas</option>
+            <option value="enriched">Enriquecidas</option>
+            <option value="needs_selection">Con homonimia (eligen la razón social)</option>
+            <option value="failed">No encontradas en el registro</option>
+            <option value="pending">Sin enriquecer</option>
+          </select>
+          <select
             value={`${sortBy}:${sortOrder}`}
             onChange={(e) => {
               const [b, o] = e.target.value.split(':');
               setSortBy(b);
               setSortOrder(o);
             }}
-            className="px-4 py-2.5 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500 min-w-[180px]"
+            className="px-4 py-2.5 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500"
           >
             <option value="created_at:desc">Más recientes</option>
             <option value="created_at:asc">Más antiguos</option>
@@ -304,6 +377,23 @@ export function DirectorioPage() {
                         : 'slate',
                   },
                   { label: entity.tipo_persona, variant: 'slate' },
+                  ...(entity.enrichment_status === 'needs_selection'
+                    ? [{ label: 'Homonimia', variant: 'amber' as const }]
+                    : []),
+                  ...(entity.enrichment_status === 'failed'
+                    ? [{ label: 'No está en el registro', variant: 'red' as const }]
+                    : []),
+                  ...(!estaActiva(entity)
+                    ? [{ label: entity.estado_registro ?? 'No activa', variant: 'red' as const }]
+                    : []),
+                  ...(entity.clase_riesgo_ul_desc
+                    ? [
+                        {
+                          label: `Riesgo ${entity.clase_riesgo_ul_desc}`,
+                          variant: riesgoVariant(entity.clase_riesgo_ul_num),
+                        },
+                      ]
+                    : []),
                   ...(entity.oportunidades_count != null
                     ? [{ label: `${entity.oportunidades_count} Ops`, variant: 'amber' as const }]
                     : []),
@@ -479,6 +569,19 @@ export function DirectorioPage() {
             </div>
           )}
 
+          {/* Datos públicos (NIT, CIIU, clase de riesgo, sector) */}
+          {selectedEntity && (
+            <EnriquecimientoPanel
+              entidad={selectedEntity}
+              canResolve={isAdmin}
+              busy={enriquecerMut.isPending || darDeBajaMut.isPending}
+              onEnriquecer={() => enriquecerMut.mutate(selectedEntity.id)}
+              onResolverHomonimia={() => setHomonimiaEntidad(selectedEntity)}
+              onBuscarEnRegistro={() => setHomonimiaEntidad(selectedEntity)}
+              onDarDeBaja={() => setDarDeBajaEntidad(selectedEntity)}
+            />
+          )}
+
           {/* Contacts */}
           <div className="mb-6">
             <div className="flex items-center justify-between mb-3">
@@ -517,6 +620,7 @@ export function DirectorioPage() {
                     key={contacto.id}
                     contacto={contacto}
                     entidadId={selectedEntityId ?? undefined}
+                    entidadNombre={selectedEntity?.nombre}
                     onLogged={() => {
                       queryClient.invalidateQueries({ queryKey: ['contactos'] });
                       queryClient.invalidateQueries({ queryKey: ['seguimientos'] });
@@ -690,7 +794,7 @@ export function DirectorioPage() {
       )}
       {showContactoForm && (
         <ContactoFormModal
-          mode="split"
+          mode="overlay"
           entidadId={selectedEntityId!}
           contacto={editContacto ?? undefined}
           entidades={entidades}
@@ -725,6 +829,50 @@ export function DirectorioPage() {
           onSuccess={() => setOppToReasign(null)}
         />
       )}
+      <HomonimiaModal
+        open={!!homonimiaEntidad}
+        entidad={homonimiaEntidad}
+        onClose={() => setHomonimiaEntidad(null)}
+        onResolved={() => {
+          queryClient.invalidateQueries({ queryKey: ['entidades'] });
+          queryClient.invalidateQueries({ queryKey: ['entidad-candidatos'] });
+        }}
+      />
+      <ConfirmModal
+        open={reenriquecerMasivo}
+        variant="info"
+        title="Reenriquecer las que no están en el registro"
+        message="Se encolan todas las entidades con estado «failed» para volver a buscarlas en el registro nacional. Puede tardar: son cientos de consultas."
+        confirmLabel="Encolar"
+        loading={reenriquecerMasivoMut.isPending}
+        onConfirm={() => reenriquecerMasivoMut.mutate()}
+        onCancel={() => setReenriquecerMasivo(false)}
+      />
+      <ConfirmModal
+        open={!!darDeBajaEntidad}
+        variant="danger"
+        title="Dar de baja la empresa"
+        message={
+          darDeBajaEntidad ? (
+            <>
+              ¿Marcar <strong className="text-slate-100">{darDeBajaEntidad.nombre}</strong> como
+              inactiva?
+              <br />
+              <span className="text-slate-400 text-xs">
+                El registro nacional dice que la empresa no está activa
+                {darDeBajaEntidad.estado_registro
+                  ? ` (${darDeBajaEntidad.estado_registro})`
+                  : ''}
+                . Deja de salir en los listados de prospectos y clientes.
+              </span>
+            </>
+          ) : null
+        }
+        confirmLabel="Dar de baja"
+        loading={darDeBajaMut.isPending}
+        onConfirm={() => darDeBajaEntidad && darDeBajaMut.mutate(darDeBajaEntidad)}
+        onCancel={() => setDarDeBajaEntidad(null)}
+      />
       <ConfirmModal
         open={!!contactToDelete}
         variant="danger"

@@ -5,6 +5,7 @@ import type {
   LoginResponse,
   Entidad,
   EntidadCreate,
+  CandidatoEnriquecimiento,
   Oportunidad,
   OportunidadCreate,
   Contacto,
@@ -35,6 +36,16 @@ import type {
   Pipeline,
   PipelineEtapa,
   UserAppPermisos,
+  FrioCampania,
+  FrioCampaniaDetalle,
+  FrioDetalleRespuesta,
+  FrioPaso,
+  FrioPasoPlan,
+  FrioPlan,
+  FrioPasoPreview,
+  FrioCuentaCorreo,
+  FrioCuentaCorreoCreate,
+  Paginated,
 } from './types'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8001/api/v1'
@@ -60,7 +71,7 @@ crmApi.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 // Response interceptor: handle 401 → clear + redirect
 crmApi.interceptors.response.use(
   (response) => response,
-  (error: AxiosError<ApiResponse<unknown>>) => {
+  (error: AxiosError<ApiResponse<unknown> & { errors?: Record<string, string[]> }>) => {
     if (error.response?.status === 401) {
       localStorage.removeItem('auth_token')
       localStorage.removeItem('auth_user')
@@ -68,9 +79,51 @@ crmApi.interceptors.response.use(
         window.location.href = '/login'
       }
     }
+
+    // Un 422 de Laravel trae el detalle POR CAMPO. Sin esto, la pantalla
+    // solo decia "Request failed with status code 422" y no habia forma de
+    // saber que campo faltaba (el de la cuenta de correo, por ejemplo).
+    const errores = error.response?.data?.errors
+    if (error.response?.status === 422 && errores) {
+      const detalle = Object.entries(errores)
+        .map(([campo, mensajes]) => {
+          const texto = (mensajes ?? [])
+            .map((m) => TRADUCCION_VALIDACION[m] ?? m.replace(/^validation\./, '').replace(/_/g, ' '))
+            .join('. ')
+          return `${campo}: ${texto}`
+        })
+        .join(' · ')
+      return Promise.reject(new Error(`Revisá estos campos: ${detalle}`))
+    }
+
+    // Los errores que NO son de validacion (el envio de la prueba de
+    // conexion, por ejemplo) llegan en `error`, no en `errors`: sin esto el
+    // mensaje del backend (que dice EXACTAMENTE que fallo) se perdia y la
+    // pantalla solo mostraba "Request failed with status code 422".
+    const mensaje = error.response?.data?.error ?? error.response?.data?.message
+    if (typeof mensaje === 'string' && mensaje !== '') {
+      return Promise.reject(new Error(mensaje))
+    }
+
     return Promise.reject(error)
   },
 )
+
+/**
+ * Los mensajes de validacion de Laravel, en castellano y sin la jerga.
+ */
+const TRADUCCION_VALIDACION: Record<string, string> = {
+  'validation.required': 'es obligatorio',
+  'validation.email': 'no es un correo válido',
+  'validation.integer': 'debe ser un número entero',
+  'validation.numeric': 'debe ser un número',
+  'validation.string': 'debe ser texto',
+  'validation.boolean': 'debe ser verdadero o falso',
+  'validation.max': 'es más largo de lo permitido',
+  'validation.min': 'es menor de lo permitido',
+  'validation.unique': 'ya existe',
+  'validation.array': 'debe ser una lista',
+}
 
 // ── Auth ─────────────────────────────────────────
 
@@ -85,7 +138,15 @@ export async function login(payload: { email: string; password: string }) {
 
 // ── Dashboard ────────────────────────────────────
 
-export async function getDashboard(params?: { comercial_id?: number; fecha_inicio?: string; fecha_fin?: string }): Promise<DashboardData> {
+export async function getDashboard(params?: {
+  comercial_id?: number
+  fecha_inicio?: string
+  fecha_fin?: string
+  /** The entity chosen in the header: every number becomes that company's. */
+  entidad_id?: number
+  /** The TENANT chosen in the header: every number becomes that brand's. */
+  tenant_id?: number
+}): Promise<DashboardData> {
   const { data } = await crmApi.get<ApiResponse<DashboardData>>('/dashboard', { params })
   if (!data.success || !data.data) {
     throw new Error(data.error ?? 'Error al obtener dashboard')
@@ -95,7 +156,7 @@ export async function getDashboard(params?: { comercial_id?: number; fecha_inici
 
 // ── Entidades ────────────────────────────────────
 
-export async function getEntidades(params?: { search?: string; per_page?: number; estado?: string; sort_by?: string; sort_order?: string; page?: number }) {
+export async function getEntidades(params?: { search?: string; per_page?: number; estado?: string; enrichment_status?: string; sort_by?: string; sort_order?: string; page?: number }) {
   const { data } = await crmApi.get<ApiResponse<{ data: Entidad[]; total: number }>>('/entidad', { params })
   return data
 }
@@ -120,6 +181,76 @@ export async function deleteEntidad(id: number) {
   return data
 }
 
+// ── Enriquecimiento ──────────────────────────────
+//
+// The company's public data (NIT, CIIU, risk class, sector) comes from
+// the national registry. Three states need a human:
+//
+//   needs_selection → the registry has more than one company with that
+//                     name: the candidates are already stored, the user
+//                     picks the legal name.
+//   failed          → the registry does not have the company's legal
+//                     name: the user searches for it by hand.
+//   pending        → nobody has enriched it yet.
+
+/** The candidates of a pending homonymy. */
+export async function getCandidatosEnriquecimiento(entidadId: number) {
+  const { data } = await crmApi.get<ApiResponse<CandidatoEnriquecimiento[]>>(
+    `/entidad/${entidadId}/enriquecimiento/candidatos`,
+  )
+  return data
+}
+
+/**
+ * Search the national registry by legal name.
+ *
+ * The registry is 9.4 million rows: this takes up to 25 s when the
+ * company is NOT there (it has to exhaust its lookups), and a couple of
+ * seconds when it is.
+ */
+export async function buscarEmpresaEnRegistro(razonSocial: string) {
+  const { data } = await crmApi.get<ApiResponse<CandidatoEnriquecimiento[]>>(
+    '/entidad/enriquecimiento/buscar',
+    { params: { razon_social: razonSocial } },
+  )
+  return data
+}
+
+/** Resolve a homonymy: the user picked the legal name (by NIT). */
+export async function seleccionarCandidatoEnriquecimiento(
+  entidadId: number,
+  candidato: { razon_social: string; nit: string },
+) {
+  const { data } = await crmApi.post<ApiResponse<Entidad>>(
+    `/entidad/${entidadId}/enriquecer/seleccionar`,
+    { candidato },
+  )
+  return data
+}
+
+/** Fire the enrichment of one entity (queued: the API answers 202). */
+export async function enriquecerEntidad(entidadId: number) {
+  const { data } = await crmApi.post<ApiResponse<{ queued: boolean }>>(`/entidad/${entidadId}/enriquecer`)
+  return data
+}
+
+/**
+ * Fire the enrichment of many entities at once — the directory's
+ * "re-enrich the failed ones" action.
+ */
+export async function enriquecerVarias(payload: {
+  entidad_ids?: number[]
+  estado?: string
+  forzar?: boolean
+  limite?: number
+}) {
+  const { data } = await crmApi.post<ApiResponse<{ encolados: number; omitidos: number }>>(
+    '/entidad/enriquecer',
+    payload,
+  )
+  return data
+}
+
 // ── Oportunidades ────────────────────────────────
 
 export interface PaginationInfo {
@@ -138,6 +269,8 @@ export async function getOportunidades(params?: {
   fecha_hasta?: string
   codigo?: string
   pipeline_id?: number
+  /** The TENANT chosen in the header: limits the list to that brand. */
+  tenant_id?: number
   page?: number
   per_page?: number
   sort_by?: string
@@ -247,9 +380,30 @@ export async function bulkMoveOportunidades(payload: { oportunidad_ids: number[]
 
 // ── Contactos ────────────────────────────────────
 
-export async function getContactos(params?: { entidad_id?: number; search?: string; per_page?: number; page?: number }) {
+export async function getContactos(params?: { entidad_id?: number; tenant_id?: number; search?: string; per_page?: number; page?: number }) {
   const { data } = await crmApi.get<ApiResponse<{ data: Contacto[]; total: number }>>('/contacto', { params })
   return data
+}
+
+/**
+ * The tenants: the entities that have the apps marked (the brands of the
+ * house). This is what the filter of the header offers, NOT the eight
+ * thousand companies of the directory.
+ */
+export interface Tenant {
+  id: number
+  nombre: string
+  dominio: string | null
+  estado: string
+  linea: 'Tecnoinnsoft' | 'Deseguridad' | null
+  // Companies that belong to the brand: it is what the filter reaches, and
+  // the number that makes the selector meaningful instead of two names.
+  clientes: number
+}
+
+export async function getTenants() {
+  const { data } = await crmApi.get<ApiResponse<{ tenants: Tenant[]; total: number }>>('/tenants')
+  return data.data ?? { tenants: [], total: 0 }
 }
 
 export async function getContacto(id: number) {
@@ -369,6 +523,8 @@ export async function getSeguimientos(params?: {
   oportunidad_id?: number
   contacto_id?: number
   entidad_id?: number
+  /** The TENANT chosen in the header: limits the list to that brand. */
+  tenant_id?: number
   tipo?: string
   estado?: string
   fecha_desde?: string
@@ -401,10 +557,17 @@ export async function getCalendarioUsuario(usuarioId: number, mes: string): Prom
   mes: string
   dias: Record<string, Seguimiento[]>
 }> {
-  const { data } = await crmApi.get<ApiResponse<{ mes: string; dias: Record<string, Seguimiento[]> }>>(
+  const { data } = await crmApi.get<ApiResponse<{ mes: string; dias: Record<string, Seguimiento[]> } | undefined>>(
     `/usuarios/${usuarioId}/calendario`,
     { params: { mes } },
   )
+
+  // The envelope can arrive without the body (the user has no calendar
+  // for that month): the screen shows an empty calendar, not a crash.
+  if (!data.data) {
+    return { mes, dias: {} }
+  }
+
   return data.data
 }
 
@@ -770,6 +933,200 @@ export async function getUserIdentity(userId: number): Promise<UserIdentity> {
     throw new Error(data.error ?? 'Error al obtener identity del usuario')
   }
   return data.data
+}
+
+// ── Campañas de contacto frío ─────────────────────────────────────────────
+
+/**
+ * A list, no matter how the API wrapped it.
+ *
+ * A GET that the RBAC middleware does not allow answers with an EMPTY
+ * PAGE instead of a 403 (a 200 with `{data: [], total: 0}`), and an
+ * endpoint with permission answers with a plain array. Both are lists,
+ * and treating the second one as the first is what broke this screen.
+ */
+function listaDe<T>(data: T[] | Paginated<T> | null | undefined): T[] {
+  if (Array.isArray(data)) {
+    return data
+  }
+  if (data && Array.isArray(data.data)) {
+    return data.data
+  }
+  return []
+}
+
+/** The campaigns of the cold contact. */
+export async function getFrioCampanias(): Promise<FrioCampania[]> {
+  const { data } = await crmApi.get<ApiResponse<FrioCampania[] | Paginated<FrioCampania>>>('/frio/campanias')
+  if (!data.success) {
+    throw new Error(data.error ?? 'Error al obtener las campañas')
+  }
+  return listaDe(data.data)
+}
+
+/** One campaign with its steps, its subscribers and its metrics. */
+export async function getFrioCampania(id: number): Promise<FrioCampaniaDetalle> {
+  const { data } = await crmApi.get<ApiResponse<FrioCampaniaDetalle>>(`/frio/campanias/${id}`)
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'Error al obtener la campaña')
+  }
+  return data.data
+}
+
+/**
+ * Sets the rhythm of the campaign.
+ *
+ * A pilot that has to close in days instead of weeks needs its steps to go
+ * out faster. The plan says how many working days between them and in which
+ * date the first step that still has people waiting goes out; from there the
+ * ladder follows, one step at a time, and the people who are waiting are
+ * reprogrammed with it.
+ */
+export async function setFrioCampaniaPlan(
+  id: number,
+  payload: { cada: number | null; inicio?: string | null },
+): Promise<{ plan: FrioPlan; escalera: FrioPasoPlan[] }> {
+  const { data } = await crmApi.put<ApiResponse<{ plan: FrioPlan; escalera: FrioPasoPlan[] }>>(
+    `/frio/campanias/${id}/plan`,
+    payload,
+  )
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'Error al fijar el ritmo de la campaña')
+  }
+  return data.data
+}
+
+/**
+ * WHO is behind a number of the funnel (the bounces, the unsubscribes).
+ *
+ * The totals say "3 rebotes"; the owner asks the next question, and this
+ * is the answer: the address, the company, the step and the reason the
+ * provider gave.
+ */
+export async function getFrioCampaniaDetalle(
+  id: number,
+  params: { tipo: string; paso_id?: number | null; limit?: number },
+): Promise<FrioDetalleRespuesta> {
+  const { data } = await crmApi.get<ApiResponse<FrioDetalleRespuesta>>(
+    `/frio/campanias/${id}/detalle`,
+    { params: { ...params, paso_id: params.paso_id ?? undefined } },
+  )
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'Error al obtener el detalle')
+  }
+  return data.data
+}
+
+/** Edits a campaign (the goal, the links, the daily cap, the criteria). */
+export async function updateFrioCampania(
+  id: number,
+  payload: Partial<FrioCampania>,
+): Promise<FrioCampania> {
+  const { data } = await crmApi.put<ApiResponse<FrioCampania>>(`/frio/campanias/${id}`, payload)
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'Error al actualizar la campaña')
+  }
+  return data.data
+}
+
+/** Activates the campaign (every step approved + the account configured). */
+export async function activarFrioCampania(id: number): Promise<FrioCampania> {
+  const { data } = await crmApi.post<ApiResponse<FrioCampania>>(`/frio/campanias/${id}/activar`)
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'No se pudo activar la campaña')
+  }
+  return data.data
+}
+
+/** Stops the campaign (no more emails go out). */
+export async function desactivarFrioCampania(id: number): Promise<FrioCampania> {
+  const { data } = await crmApi.post<ApiResponse<FrioCampania>>(`/frio/campanias/${id}/desactivar`)
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'No se pudo desactivar la campaña')
+  }
+  return data.data
+}
+
+/** Edits the copy of a step. */
+export async function updateFrioPaso(id: number, payload: Partial<FrioPaso>): Promise<FrioPaso> {
+  const { data } = await crmApi.put<ApiResponse<FrioPaso>>(`/frio/pasos/${id}`, payload)
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'Error al actualizar el paso')
+  }
+  return data.data
+}
+
+/** Approves the copy of a step: this is what the review screen is for. */
+export async function aprobarFrioPaso(id: number): Promise<FrioPaso> {
+  const { data } = await crmApi.post<ApiResponse<FrioPaso>>(`/frio/pasos/${id}/aprobar`)
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'No se pudo aprobar el paso')
+  }
+  return data.data
+}
+
+/** Sends a step back to draft. */
+export async function rechazarFrioPaso(id: number): Promise<FrioPaso> {
+  const { data } = await crmApi.post<ApiResponse<FrioPaso>>(`/frio/pasos/${id}/rechazar`)
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'No se pudo rechazar el paso')
+  }
+  return data.data
+}
+
+/** The copy with the placeholders resolved (how the email will look). */
+export async function previewFrioPaso(
+  id: number,
+  entidadId?: number,
+): Promise<FrioPasoPreview> {
+  const { data } = await crmApi.post<ApiResponse<FrioPasoPreview>>(`/frio/pasos/${id}/preview`, {
+    entidad_id: entidadId ?? null,
+  })
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'No se pudo generar la vista previa')
+  }
+  return data.data
+}
+
+/** The sending accounts (SMTP). */
+export async function getFrioCuentas(): Promise<FrioCuentaCorreo[]> {
+  const { data } = await crmApi.get<ApiResponse<FrioCuentaCorreo[]>>('/frio/cuentas-correo')
+  if (!data.success) {
+    throw new Error(data.error ?? 'Error al obtener las cuentas de correo')
+  }
+  return data.data ?? []
+}
+
+/** Creates a sending account. The password is encrypted on the server. */
+export async function createFrioCuenta(payload: FrioCuentaCorreoCreate): Promise<FrioCuentaCorreo> {
+  const { data } = await crmApi.post<ApiResponse<FrioCuentaCorreo>>('/frio/cuentas-correo', payload)
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'Error al crear la cuenta')
+  }
+  return data.data
+}
+
+/** Edits a sending account. The password is only written, never read. */
+export async function updateFrioCuenta(
+  id: number,
+  payload: Partial<FrioCuentaCorreoCreate>,
+): Promise<FrioCuentaCorreo> {
+  const { data } = await crmApi.put<ApiResponse<FrioCuentaCorreo>>(`/frio/cuentas-correo/${id}`, payload)
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'Error al actualizar la cuenta')
+  }
+  return data.data
+}
+
+/** Checks that the account can authenticate. */
+export async function probarFrioCuenta(id: number): Promise<{ mensaje: string }> {
+  const { data } = await crmApi.post<ApiResponse<{ mensaje: string }>>(
+    `/frio/cuentas-correo/${id}/probar`,
+  )
+  if (!data.success) {
+    throw new Error(data.error ?? 'No se pudo probar la cuenta')
+  }
+  return data.data ?? { mensaje: 'Conexión correcta' }
 }
 
 export default crmApi

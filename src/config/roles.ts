@@ -1,7 +1,7 @@
 /**
  * Configuración de Roles y Permisos
- * CRM Tecnoinnsoft Dashboard
- * 
+ * Minerva Dashboard
+ *
  * Roles definidos:
  * - super_admin: Acceso total a todo
  * - comercial: CRM Dashboard + gestión de CRM
@@ -47,6 +47,7 @@ export const MODULES = {
   SETTINGS_PERSONAS: 'settings-personas',
   APPS_POR_ENTIDAD: 'apps-por-entidad',
   SETTINGS_USUARIOS_PERMISOS: 'settings-usuarios-permisos',
+  BOT_SESSIONS: 'bot-sessions',
 } as const;
 
 // Definición de permisos por módulo
@@ -70,6 +71,7 @@ const allPermissions: Permission[] = [
   { module: MODULES.SETTINGS_PERSONAS, actions: ['create', 'read', 'update', 'delete'] },
   { module: MODULES.APPS_POR_ENTIDAD, actions: ['create', 'read', 'update', 'delete'] },
   { module: MODULES.SETTINGS_USUARIOS_PERMISOS, actions: ['create', 'read', 'update', 'delete'] },
+  { module: MODULES.BOT_SESSIONS, actions: ['read'] },
 ];
 
 // Roles predefinidos
@@ -97,8 +99,9 @@ export const ROLES: Record<RoleSlug, Role> = {
       { module: MODULES.SEGUIMIENTOS, actions: ['create', 'read', 'update', 'delete'] },
       { module: MODULES.SETTINGS_PERSONAS, actions: ['read'] },
       { module: MODULES.APPS_POR_ENTIDAD, actions: ['read'] },
+      { module: MODULES.BOT_SESSIONS, actions: ['read'] },
     ],
-    modules: [MODULES.DASHBOARD, MODULES.DIRECTORIO, MODULES.CONTACTOS, MODULES.CRM, MODULES.PIPELINES, MODULES.SEGUIMIENTOS, MODULES.SETTINGS_PERSONAS, MODULES.APPS_POR_ENTIDAD],
+    modules: [MODULES.DASHBOARD, MODULES.DIRECTORIO, MODULES.CONTACTOS, MODULES.CRM, MODULES.PIPELINES, MODULES.SEGUIMIENTOS, MODULES.SETTINGS_PERSONAS, MODULES.APPS_POR_ENTIDAD, MODULES.BOT_SESSIONS],
     dashboard: 'crm',
   },
 
@@ -135,8 +138,9 @@ export const ROLES: Record<RoleSlug, Role> = {
       { module: MODULES.SETTINGS_PERSONAS, actions: ['create', 'read', 'update', 'delete'] },
       { module: MODULES.APPS_POR_ENTIDAD, actions: ['create', 'read', 'update', 'delete'] },
       { module: MODULES.SETTINGS_USUARIOS_PERMISOS, actions: ['create', 'read', 'update', 'delete'] },
+      { module: MODULES.BOT_SESSIONS, actions: ['read'] },
     ],
-    modules: [MODULES.DASHBOARD, MODULES.ERP_DASHBOARD, MODULES.SEGURIDAD, MODULES.MAESTROS, MODULES.DIRECTORIO, MODULES.TALENTO, MODULES.FINANZAS, MODULES.SEGUIMIENTOS, MODULES.USUARIOS, MODULES.CIUDADES, MODULES.PRODUCTOS, MODULES.MARCAS, MODULES.SETTINGS_PERSONAS, MODULES.APPS_POR_ENTIDAD, MODULES.SETTINGS_USUARIOS_PERMISOS],
+    modules: [MODULES.DASHBOARD, MODULES.ERP_DASHBOARD, MODULES.SEGURIDAD, MODULES.MAESTROS, MODULES.DIRECTORIO, MODULES.TALENTO, MODULES.FINANZAS, MODULES.SEGUIMIENTOS, MODULES.USUARIOS, MODULES.CIUDADES, MODULES.PRODUCTOS, MODULES.MARCAS, MODULES.SETTINGS_PERSONAS, MODULES.APPS_POR_ENTIDAD, MODULES.SETTINGS_USUARIOS_PERMISOS, MODULES.BOT_SESSIONS],
     dashboard: 'admin',
   },
 };
