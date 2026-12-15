@@ -10,6 +10,7 @@ import type {
   OportunidadCreate,
   Contacto,
   ContactoCreate,
+  Etiqueta,
   Persona,
   PersonaCreate,
   AppCatalog,
@@ -380,8 +381,36 @@ export async function bulkMoveOportunidades(payload: { oportunidad_ids: number[]
 
 // ── Contactos ────────────────────────────────────
 
-export async function getContactos(params?: { entidad_id?: number; tenant_id?: number; search?: string; per_page?: number; page?: number }) {
+export async function getContactos(params?: { entidad_id?: number; tenant_id?: number; search?: string; etiqueta?: string; per_page?: number; page?: number }) {
   const { data } = await crmApi.get<ApiResponse<{ data: Contacto[]; total: number }>>('/contacto', { params })
+  return data
+}
+
+/**
+ * The catalog of labels: the areas the campaign asks about (Captar,
+ * Contestar, Seguimiento o Presupuestos).
+ */
+export async function getEtiquetas() {
+  const { data } = await crmApi.get<ApiResponse<{ data: Etiqueta[]; total: number }>>('/etiquetas', {
+    params: { per_page: 100 },
+  })
+  return data
+}
+
+/** Places a label on a contact (the word that answered the campaign). */
+export async function addContactoEtiqueta(contactoId: number, etiquetaId: number) {
+  const { data } = await crmApi.post<ApiResponse<{ etiquetas: Etiqueta[] }>>(
+    `/contacto/${contactoId}/etiquetas`,
+    { etiqueta_id: etiquetaId },
+  )
+  return data
+}
+
+/** Takes a label off a contact. */
+export async function removeContactoEtiqueta(contactoId: number, etiquetaId: number) {
+  const { data } = await crmApi.delete<ApiResponse<{ etiquetas: Etiqueta[] }>>(
+    `/contacto/${contactoId}/etiquetas/${etiquetaId}`,
+  )
   return data
 }
 

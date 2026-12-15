@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query'
-import { Search, Users, Plus, Pencil, Trash2, Building2, UserPlus, ChevronDown, MessageSquare, Phone, Mail } from 'lucide-react'
-import { getContactos, getEntidades, createContacto, updateContacto, deleteContacto, getSeguimientos, reasignarContacto } from '../api/crmApi'
+import { Search, Users, Plus, Pencil, Trash2, Building2, UserPlus, ChevronDown, MessageSquare, Phone, Mail, X } from 'lucide-react'
+import { getContactos, getEntidades, createContacto, updateContacto, deleteContacto, getSeguimientos, reasignarContacto, getEtiquetas, addContactoEtiqueta, removeContactoEtiqueta } from '../api/crmApi'
 import { useAuth } from '../context/AuthContext'
 import { useFiltroTenant } from '../context/FiltroTenantContext'
 import { BannerFiltroTenant } from '../components/BannerFiltroTenant'
 import { SlidePanel } from '../components/SlidePanel'
-import { Contacto, Entidad } from '../api/types'
+import { Contacto, Entidad, Etiqueta } from '../api/types'
 import { SeguimientoModal } from '../components/SeguimientoModal'
 import { SeguimientoTimeline } from '../components/SeguimientoTimeline'
 import { CommonCard } from '../components/CommonCard'
@@ -22,6 +22,8 @@ export function ContactosPage() {
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
   const [entidadFilter, setEntidadFilter] = useState<number | null>(null)
+  // The segment: the word that answered the campaign.
+  const [etiquetaFilter, setEtiquetaFilter] = useState<string | null>(null)
   const [formOpen, setFormOpen] = useState(false)
   const [detailOpen, setDetailOpen] = useState(false)
   const [selectedContacto, setSelectedContacto] = useState<Contacto | null>(null)
@@ -35,6 +37,13 @@ export function ContactosPage() {
   })
   const entidades: Entidad[] = entidadesData?.data?.data ?? []
 
+  // The catalog of labels (the areas the campaign asks about).
+  const { data: etiquetasData } = useQuery({
+    queryKey: ['etiquetas', 'list'],
+    queryFn: () => getEtiquetas(),
+  })
+  const etiquetas: Etiqueta[] = etiquetasData?.data?.data ?? []
+
   const PER_PAGE = 50
 
   const {
@@ -44,13 +53,14 @@ export function ContactosPage() {
     hasNextPage,
     fetchNextPage,
   } = useInfiniteQuery({
-    queryKey: ['contactos', search, entidadFilter, filtroTenant.tenantId],
+    queryKey: ['contactos', search, entidadFilter, etiquetaFilter, filtroTenant.tenantId],
     queryFn: async ({ pageParam = 1 }) => {
       const res = await getContactos({
         search: search || undefined,
         // The filter of the header wins over the one of the screen.
         tenant_id: filtroTenant.tenantId ?? undefined,
         entidad_id: entidadFilter ?? undefined,
+        etiqueta: etiquetaFilter ?? undefined,
         per_page: PER_PAGE,
         page: pageParam,
       })
@@ -136,7 +146,7 @@ export function ContactosPage() {
 
       {/* Filters */}
       <div className="bg-slate-800 rounded-xl border border-slate-700 p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
             <input type="text" value={search} onChange={e => setSearch(e.target.value)}
@@ -147,6 +157,16 @@ export function ContactosPage() {
             className="px-3 py-2.5 bg-slate-900 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500">
             <option value="">Todas las entidades</option>
             {entidades.map(ent => (<option key={ent.id} value={ent.id}>{ent.nombre}</option>))}
+          </select>
+          {/*
+            The segment: the word that answered the campaign (Captar,
+            Contestar, Seguimiento o Presupuestos). It is how a list is
+            narrowed to the people who said a given thing.
+          */}
+          <select value={etiquetaFilter ?? ''} onChange={e => setEtiquetaFilter(e.target.value || null)}
+            className="px-3 py-2.5 bg-slate-900 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500">
+            <option value="">Todas las etiquetas</option>
+            {etiquetas.map(et => (<option key={et.id} value={et.nombre}>{et.nombre}</option>))}
           </select>
         </div>
       </div>
@@ -269,7 +289,7 @@ export function ContactosPage() {
       {selectedContacto && (
         <ContactoDetailPanel
           open={detailOpen} onClose={() => setDetailOpen(false)}
-          contacto={selectedContacto} entidades={entidades}
+          contacto={selectedContacto} entidades={entidades} etiquetas={etiquetas}
           onEdit={() => { setDetailOpen(false); handleEdit(selectedContacto) }}
           onSeguimiento={() => { setDetailOpen(false); setSeguimientoContacto(selectedContacto) }}
         />
@@ -505,8 +525,8 @@ function ContactoFormPanel({ open, onClose, contacto, onSubmit, onReasignar, isL
 
 // ── Detail Panel (30% width) ─────────────────────────────────────
 
-function ContactoDetailPanel({ open, onClose, contacto, entidades, onEdit, onSeguimiento }: {
-  open: boolean; onClose: () => void; contacto: Contacto; entidades: Entidad[]; onEdit: () => void; onSeguimiento: () => void
+function ContactoDetailPanel({ open, onClose, contacto, entidades, etiquetas, onEdit, onSeguimiento }: {
+  open: boolean; onClose: () => void; contacto: Contacto; entidades: Entidad[]; etiquetas: Etiqueta[]; onEdit: () => void; onSeguimiento: () => void
 }) {
   const { data: seguimientosData } = useQuery({
     queryKey: ['seguimientos', 'contacto', contacto.id],
@@ -514,6 +534,31 @@ function ContactoDetailPanel({ open, onClose, contacto, entidades, onEdit, onSeg
     enabled: !!contacto.id,
   })
   const seguimientos = seguimientosData?.data?.data ?? []
+
+  /*
+   * The labels: the word that answered the campaign, placed by hand after
+   * reading the reply in the mailbox. They are what lets a campaign segment
+   * who said "Contestar" from who said "Captar".
+   */
+  const queryClient = useQueryClient()
+
+  const ponerEtiqueta = useMutation({
+    mutationFn: (etiquetaId: number) => addContactoEtiqueta(contacto.id, etiquetaId),
+    onSuccess: () => {
+      showToast('Etiqueta puesta', 'success')
+      queryClient.invalidateQueries({ queryKey: ['contactos'] })
+    },
+    onError: (e: Error) => showToast(e.message, 'error'),
+  })
+
+  const quitarEtiqueta = useMutation({
+    mutationFn: (etiquetaId: number) => removeContactoEtiqueta(contacto.id, etiquetaId),
+    onSuccess: () => {
+      showToast('Etiqueta quitada', 'info')
+      queryClient.invalidateQueries({ queryKey: ['contactos'] })
+    },
+    onError: (e: Error) => showToast(e.message, 'error'),
+  })
 
   function getEntidadName(): string {
     if (contacto.entidad_nombre) return contacto.entidad_nombre
@@ -559,6 +604,53 @@ function ContactoDetailPanel({ open, onClose, contacto, entidades, onEdit, onSeg
             <span className="text-slate-500 text-xs w-20">Entidad</span>
             <span className="truncate">{getEntidadName()}</span>
           </div>
+        </div>
+
+        {/* Tags: the word that answered the campaign */}
+        <div className="pt-4 border-t border-slate-700">
+          <p className="text-xs uppercase tracking-wide text-slate-500 mb-2">
+            Etiquetas
+          </p>
+
+          <div className="flex flex-wrap gap-2">
+            {(contacto.etiquetas ?? []).map(et => (
+              <span
+                key={et.id}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-teal-900/60 border border-teal-700 text-teal-200 text-xs"
+              >
+                {et.nombre}
+                <button
+                  onClick={() => quitarEtiqueta.mutate(et.id)}
+                  disabled={quitarEtiqueta.isPending}
+                  title={`Quitar ${et.nombre}`}
+                  className="hover:text-teal-100 disabled:opacity-50"
+                >
+                  <X size={12} />
+                </button>
+              </span>
+            ))}
+            {(contacto.etiquetas ?? []).length === 0 && (
+              <span className="text-xs text-slate-500">
+                Sin etiquetas (la palabra que respondió el correo va aquí).
+              </span>
+            )}
+          </div>
+
+          <select
+            value=""
+            onChange={e => e.target.value && ponerEtiqueta.mutate(Number(e.target.value))}
+            disabled={ponerEtiqueta.isPending}
+            className="mt-2 px-3 py-1.5 bg-slate-900 border border-slate-600 rounded-lg text-slate-200 text-xs focus:outline-none focus:border-teal-500 disabled:opacity-50"
+          >
+            <option value="">Agregar etiqueta…</option>
+            {etiquetas
+              .filter(et => !(contacto.etiquetas ?? []).some(ya => ya.id === et.id))
+              .map(et => (
+                <option key={et.id} value={et.id}>
+                  {et.nombre}
+                </option>
+              ))}
+          </select>
         </div>
 
         {/* Actions */}

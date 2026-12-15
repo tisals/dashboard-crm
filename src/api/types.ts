@@ -276,6 +276,16 @@ export interface Maestro {
 
 // ── Contacto ─────────────────────────────────────
 
+export interface Etiqueta {
+  id: number
+  nombre: string
+  estado?: string | null
+}
+
+/**
+ * The labels of a contact: the word that answered the campaign (Captar,
+ * Contestar, Seguimiento o Presupuestos), placed by hand.
+ */
 export interface Contacto {
   id: number
   entidad_id: number | null
@@ -292,6 +302,7 @@ export interface Contacto {
   estado: string
   created_at: string
   entidad_nombre?: string
+  etiquetas?: Etiqueta[]
 }
 
 export interface ContactoCreate {
