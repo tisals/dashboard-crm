@@ -863,6 +863,17 @@ export async function removeEntidadUsuario(payload: { usuario_id: number; entida
   return data
 }
 
+/**
+ * The entities a user is assigned to (the other side of
+ * `getEntidadUsuarios`): the form of the user shows the links it is
+ * going to change, and a client reaches the apps of its brand through
+ * them.
+ */
+export async function getUsuarioEntidades(usuarioId: number) {
+  const { data } = await crmApi.get<ApiResponse<Entidad[]>>(`/usuarios/${usuarioId}/entidades`)
+  return data
+}
+
 // ── User × App Scoped Permissions (admin granular) ──
 // See `Docs/changes/multi-app-auth-identity/specs/admin-granular-permissions`.
 // Backend responses are wrapped in the standard envelope (`success` + `data`).

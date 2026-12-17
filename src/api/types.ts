@@ -504,6 +504,8 @@ export interface UsuarioCreate {
   password?: string
   rol_id: number
   estado?: string
+  /** The entities the user is assigned to (the link that gives it the apps of its brand). */
+  entidad_ids?: number[]
 }
 
 // ── Producto ──────────────────────────────────────

@@ -1,9 +1,19 @@
-import { useState } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Pencil, Trash2, Search, KeyRound } from 'lucide-react'
-import { getUsuarios, createUsuario, updateUsuario, deleteUsuario, getRoles } from '../api/crmApi'
-import type { Usuario, UsuarioCreate } from '../api/types'
+import {
+  getUsuarios,
+  createUsuario,
+  updateUsuario,
+  deleteUsuario,
+  getRoles,
+  getEntidades,
+  getUsuarioEntidades,
+  assignEntidadUsuario,
+  removeEntidadUsuario,
+} from '../api/crmApi'
+import type { Usuario, UsuarioCreate, Entidad } from '../api/types'
 import { SlidePanel } from '../components/SlidePanel'
 import { CommonCard } from '../components/CommonCard'
 import { ConfirmModal } from '../components/ConfirmModal'
@@ -33,11 +43,39 @@ export function UsuariosPage() {
   const usuarios = usuariosRes?.data?.data ?? []
   const roles = rolesRes?.data?.data ?? []
 
+  // The links of the user: the form sends the entities it wants and the
+  // ones that are no longer wanted are removed. This is the link that
+  // gives a client the apps of its brand.
+  async function sincronizarEntidades(usuarioId: number, deseadas: number[]) {
+    try {
+      const actuales = ((await getUsuarioEntidades(usuarioId)).data ?? []).map(e => e.id)
+
+      for (const id of deseadas) {
+        if (!actuales.includes(id)) {
+          await assignEntidadUsuario({ usuario_id: usuarioId, entidad_id: id })
+        }
+      }
+
+      for (const id of actuales) {
+        if (!deseadas.includes(id)) {
+          await removeEntidadUsuario({ usuario_id: usuarioId, entidad_id: id })
+        }
+      }
+
+      queryClient.invalidateQueries({ queryKey: ['usuario-entidades', usuarioId] })
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'No se pudieron sincronizar las entidades', 'error')
+    }
+  }
+
   const createMutation = useMutation({
     mutationFn: createUsuario,
-    onSuccess: () => {
+    onSuccess: (res, variables) => {
       queryClient.invalidateQueries({ queryKey: ['usuarios'] })
       setShowModal(false)
+      if (res.data?.id) {
+        void sincronizarEntidades(res.data.id, variables.entidad_ids ?? [])
+      }
     },
     onError: (err: unknown) => {
       const msg = err instanceof Error ? err.message : 'Error al crear usuario'
@@ -48,10 +86,11 @@ export function UsuariosPage() {
   const updateMutation = useMutation({
     mutationFn: ({ id, payload }: { id: number; payload: Partial<UsuarioCreate> }) =>
       updateUsuario(id, payload),
-    onSuccess: () => {
+    onSuccess: (_res, variables) => {
       queryClient.invalidateQueries({ queryKey: ['usuarios'] })
       setShowModal(false)
       setEditing(null)
+      void sincronizarEntidades(variables.id, variables.payload.entidad_ids ?? [])
     },
     onError: (err: unknown) => {
       const msg = err instanceof Error ? err.message : 'Error al actualizar usuario'
@@ -234,12 +273,43 @@ function UsuarioFormModal({
   const [password, setPassword] = useState('')
   const [rolId, setRolId] = useState(usuario?.rol_id ?? roles[0]?.id ?? 1)
   const [estado, setEstado] = useState(usuario?.estado ?? 'Activo')
+  // The entities the user is assigned to. The link is what gives it the
+  // apps of its brand (Vesta, for the BRP assistance).
+  const [entidadIds, setEntidadIds] = useState<number[]>([])
+  const [entidadSearch, setEntidadSearch] = useState('')
+
+  const { data: actualesData } = useQuery({
+    queryKey: ['usuario-entidades', usuario?.id],
+    queryFn: () => getUsuarioEntidades(usuario!.id),
+    enabled: !!usuario?.id,
+  })
+
+  const { data: busquedaData } = useQuery({
+    queryKey: ['entidades', 'usuario-form', entidadSearch],
+    queryFn: () => getEntidades({ search: entidadSearch || undefined, per_page: 8 }),
+    enabled: entidadSearch.trim().length >= 2,
+  })
+
+  const actuales = (actualesData?.data ?? []) as Entidad[]
+  const busqueda = (busquedaData?.data?.data ?? []) as Entidad[]
+
+  useEffect(() => {
+    if (actuales.length === 0) return
+    setEntidadIds(actuales.map(e => e.id))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actualesData])
+
+  const seleccionadas = useMemo(() => {
+    const porId = new Map<number, Entidad>()
+    for (const e of [...actuales, ...busqueda]) porId.set(e.id, e)
+    return entidadIds.map(id => porId.get(id)).filter(Boolean) as Entidad[]
+  }, [entidadIds, actuales, busqueda])
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!nombre.trim() || !email.trim() || (!usuario && !password.trim())) return
 
-    const payload: Partial<UsuarioCreate> = { nombre: nombre.trim(), email: email.trim(), rol_id: rolId, estado }
+    const payload: Partial<UsuarioCreate> = { nombre: nombre.trim(), email: email.trim(), rol_id: rolId, estado, entidad_ids: entidadIds }
     if (!usuario) {
       ;(payload as UsuarioCreate).password = password
     } else if (password.trim()) {
@@ -309,6 +379,61 @@ function UsuarioFormModal({
             <option value="Activo">Activo</option>
             <option value="Inactivo">Inactivo</option>
           </select>
+        </div>
+
+        <div>
+          <label className="block text-sm text-slate-400 mb-1">
+            Entidades asignadas
+            <span className="ml-2 text-xs text-slate-500">(con la entidad llega a las apps de su marca)</span>
+          </label>
+
+          {seleccionadas.length > 0 && (
+            <div className="flex flex-wrap gap-2 mb-2">
+              {seleccionadas.map(e => (
+                <span
+                  key={e.id}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-teal-700/30 border border-teal-700 text-xs text-teal-200"
+                >
+                  {e.nombre}
+                  <button
+                    type="button"
+                    onClick={() => setEntidadIds(prev => prev.filter(id => id !== e.id))}
+                    className="text-teal-300 hover:text-red-400 transition-colors"
+                    title="Quitar"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+
+          <input
+            type="text"
+            value={entidadSearch}
+            onChange={e => setEntidadSearch(e.target.value)}
+            placeholder="Buscar entidad por nombre o NIT…"
+            className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500"
+          />
+
+          {busqueda.length > 0 && (
+            <div className="mt-1 max-h-40 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900">
+              {busqueda.map(e => (
+                <button
+                  key={e.id}
+                  type="button"
+                  onClick={() => {
+                    setEntidadIds(prev => (prev.includes(e.id) ? prev : [...prev, e.id]))
+                    setEntidadSearch('')
+                  }}
+                  className="block w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-slate-800"
+                >
+                  {e.nombre}
+                  <span className="ml-2 text-xs text-slate-500">{e.identificacion || e.dominio || ''}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="flex gap-3 pt-2">

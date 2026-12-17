@@ -506,12 +506,12 @@ useEffect(() => {
               disabled={comerciales.length === 0}
             >
               <option value="">
-                {comerciales.length === 0 ? 'No hay comerciales disponibles' : 'Seleccionar comercial...'}
+                {comerciales.length === 0 ? 'No hay usuarios disponibles' : 'Seleccionar usuario...'}
               </option>
               {comerciales
                 .filter(u => !form.usuario_ids.includes(u.id))
                 .map(u => (
-                  <option key={u.id} value={u.id}>{u.nombre} ({u.rol_nombre ?? 'Comercial'})</option>
+                  <option key={u.id} value={u.id}>{u.nombre} ({u.rol_nombre ?? 'Sin rol'})</option>
                 ))
               }
             </select>
