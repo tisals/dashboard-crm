@@ -342,6 +342,11 @@ useEffect(() => {
             <input type="text" value={form.identificacion} onChange={(e) => setForm({...form, identificacion: e.target.value})}
               className="w-full px-3 py-2.5 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500" />
             {errors.identificacion && <p className="text-red-400 text-xs mt-1">{errors.identificacion}</p>}
+            {!form.identificacion && entidad?.nit && (
+              <p className="text-slate-500 text-xs mt-1">
+                NIT en el registro nacional: {entidad.nit}
+              </p>
+            )}
           </div>
         </div>
         <div>
@@ -459,11 +464,11 @@ useEffect(() => {
           </div>
         </div>
 
-        {/* Comerciales Asignados (múltiples via entidad_usuario) */}
+        {/* Usuarios Asignados (múltiples via entidad_usuario) */}
         <div>
           <label className="block text-sm text-slate-400 mb-1">
-            Comerciales Asignados
-            <span className="ml-2 text-xs text-slate-500">(podés asignar varios)</span>
+            Usuarios Asignados
+            <span className="ml-2 text-xs text-slate-500">(puedes asignar varios)</span>
           </label>
 
           {/* Chips de comerciales ya asignados */}
