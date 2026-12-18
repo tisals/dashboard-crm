@@ -266,7 +266,7 @@ useEffect(() => {
           await removeEntidadUsuario({ usuario_id: uid, entidad_id: savedEntity.id })
         } catch (e: any) {
           if (isIdempotentError(e)) continue // ya estaba borrado, ok
-          errors.push(describeErr(e, `Quitar comercial ${uid}`))
+          errors.push(describeErr(e, `Quitar usuario ${uid}`))
         }
       }
       for (const uid of toAdd) {
@@ -274,7 +274,7 @@ useEffect(() => {
           await assignEntidadUsuario({ usuario_id: uid, entidad_id: savedEntity.id })
         } catch (e: any) {
           if (isIdempotentError(e)) continue // ya estaba asignado, ok
-          errors.push(describeErr(e, `Asignar comercial ${uid}`))
+          errors.push(describeErr(e, `Asignar usuario ${uid}`))
         }
       }
 
@@ -474,7 +474,7 @@ useEffect(() => {
           {/* Chips de comerciales ya asignados */}
           <div className="flex flex-wrap gap-2 mb-2 min-h-[2rem] p-2 bg-slate-900 border border-slate-700 rounded-xl">
             {form.usuario_ids.length === 0 && (
-              <span className="text-xs text-slate-500 italic">Sin comerciales asignados</span>
+              <span className="text-xs text-slate-500 italic">Sin usuarios asignados</span>
             )}
             {form.usuario_ids.map(uid => {
               const u = comerciales.find(c => c.id === uid)

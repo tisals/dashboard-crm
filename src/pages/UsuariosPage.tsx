@@ -10,8 +10,6 @@ import {
   getRoles,
   getEntidades,
   getUsuarioEntidades,
-  assignEntidadUsuario,
-  removeEntidadUsuario,
 } from '../api/crmApi'
 import type { Usuario, UsuarioCreate, Entidad } from '../api/types'
 import { SlidePanel } from '../components/SlidePanel'
@@ -43,39 +41,18 @@ export function UsuariosPage() {
   const usuarios = usuariosRes?.data?.data ?? []
   const roles = rolesRes?.data?.data ?? []
 
-  // The links of the user: the form sends the entities it wants and the
-  // ones that are no longer wanted are removed. This is the link that
-  // gives a client the apps of its brand.
-  async function sincronizarEntidades(usuarioId: number, deseadas: number[]) {
-    try {
-      const actuales = ((await getUsuarioEntidades(usuarioId)).data ?? []).map(e => e.id)
-
-      for (const id of deseadas) {
-        if (!actuales.includes(id)) {
-          await assignEntidadUsuario({ usuario_id: usuarioId, entidad_id: id })
-        }
-      }
-
-      for (const id of actuales) {
-        if (!deseadas.includes(id)) {
-          await removeEntidadUsuario({ usuario_id: usuarioId, entidad_id: id })
-        }
-      }
-
-      queryClient.invalidateQueries({ queryKey: ['usuario-entidades', usuarioId] })
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : 'No se pudieron sincronizar las entidades', 'error')
-    }
-  }
-
+  // The links of the user: the form sends the entities it wants WITH the
+  // user and the backend links them in the same act. It used to be a
+  // second round trip per entity, which could fail half way and left the
+  // user created without its entities.
   const createMutation = useMutation({
     mutationFn: createUsuario,
-    onSuccess: (res, variables) => {
+    onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['usuarios'] })
-      setShowModal(false)
       if (res.data?.id) {
-        void sincronizarEntidades(res.data.id, variables.entidad_ids ?? [])
+        queryClient.invalidateQueries({ queryKey: ['usuario-entidades', res.data.id] })
       }
+      setShowModal(false)
     },
     onError: (err: unknown) => {
       const msg = err instanceof Error ? err.message : 'Error al crear usuario'
@@ -88,9 +65,9 @@ export function UsuariosPage() {
       updateUsuario(id, payload),
     onSuccess: (_res, variables) => {
       queryClient.invalidateQueries({ queryKey: ['usuarios'] })
+      queryClient.invalidateQueries({ queryKey: ['usuario-entidades', variables.id] })
       setShowModal(false)
       setEditing(null)
-      void sincronizarEntidades(variables.id, variables.payload.entidad_ids ?? [])
     },
     onError: (err: unknown) => {
       const msg = err instanceof Error ? err.message : 'Error al actualizar usuario'
@@ -263,7 +240,7 @@ function UsuarioFormModal({
   isMutating,
 }: {
   usuario: Usuario | null
-  roles: { id: number; nombre: string }[]
+  roles: { id: number; nombre: string; alcance_app?: string | null }[]
   onClose: () => void
   onSubmit: (payload: Partial<UsuarioCreate>) => void
   isMutating: boolean
@@ -273,6 +250,10 @@ function UsuarioFormModal({
   const [password, setPassword] = useState('')
   const [rolId, setRolId] = useState(usuario?.rol_id ?? roles[0]?.id ?? 1)
   const [estado, setEstado] = useState(usuario?.estado ?? 'Activo')
+  // The role that manages an APP (the psychologist leader of the BRP
+  // assistance): its scope is the whole client list of that app, so the
+  // entities assigned do NOT define what it reaches.
+  const esRolDeApp = Boolean(roles.find(r => r.id === rolId)?.alcance_app)
   // The entities the user is assigned to. The link is what gives it the
   // apps of its brand (Vesta, for the BRP assistance).
   const [entidadIds, setEntidadIds] = useState<number[]>([])
@@ -384,7 +365,11 @@ function UsuarioFormModal({
         <div>
           <label className="block text-sm text-slate-400 mb-1">
             Entidades asignadas
-            <span className="ml-2 text-xs text-slate-500">(con la entidad llega a las apps de su marca)</span>
+            <span className="ml-2 text-xs text-slate-500">
+              {esRolDeApp
+                ? '(el alcance de este rol lo da la app: ve todos sus clientes)'
+                : '(con la entidad llega a las apps de su marca)'}
+            </span>
           </label>
 
           {seleccionadas.length > 0 && (
@@ -406,6 +391,13 @@ function UsuarioFormModal({
                 </span>
               ))}
             </div>
+          )}
+
+          {esRolDeApp && (
+            <p className="mb-2 text-xs text-amber-300/80 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">
+              Este rol alcanza todos los clientes de su app. Asignarle entidades es opcional: solo
+              lo necesita si debe entrar a la app como usuario de una empresa concreta.
+            </p>
           )}
 
           <input
