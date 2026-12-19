@@ -7,6 +7,7 @@ import {
   ListChecks,
   Trash2,
   Shield,
+  KeyRound,
 } from 'lucide-react'
 import {
   grantUserAppPermiso,
@@ -180,6 +181,20 @@ export function PermissionsMatrix({
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              if (!scoped.includes('*')) {
+                grantMut.mutate('*')
+              }
+            }}
+            disabled={scoped.includes('*') || grantMut.isPending}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-default"
+            title="Le da TODOS los permisos de esta app (el comodín '*'). Así la app lo reconoce como su administrador, no como un usuario más."
+          >
+            <KeyRound size={14} />
+            {scoped.includes('*') ? 'Administra la app' : 'Dar acceso total'}
+          </button>
           <button
             type="button"
             onClick={() => {

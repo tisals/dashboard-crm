@@ -878,6 +878,79 @@ export async function getUsuarioEntidades(usuarioId: number) {
 // See `Docs/changes/multi-app-auth-identity/specs/admin-granular-permissions`.
 // Backend responses are wrapped in the standard envelope (`success` + `data`).
 
+/**
+ * The role the user holds IN an app (the N:M between users and apps).
+ *
+ * It is not the global role of the CRM: Patricia Moreno is a Comercial
+ * here and the administrator of Vesta, and the app is the one that
+ * decides what that means.
+ */
+export interface UserAppRol {
+  usuario_id: number
+  app_id: number
+  rol: { id: number; nombre: string } | null
+  roles_disponibles: { id: number; nombre: string; es_admin_de_la_app: boolean }[]
+}
+
+/**
+ * Who reaches an app and what role each one holds in it (the
+ * administration of the roles by app).
+ */
+export interface AppRoles {
+  app: { id: number; slug: string; nombre: string; tipo: string; activo: number }
+  administradores: string[]
+  usuarios: {
+    usuario_id: number
+    nombre: string
+    email: string
+    rol_global: { id: number; nombre: string }
+    rol_en_la_app: { id: number; nombre: string } | null
+    es_admin_de_la_app: boolean
+  }[]
+}
+
+export async function getAppRoles(appId: number): Promise<AppRoles> {
+  const { data } = await crmApi.get<ApiResponse<AppRoles>>(`/apps/${appId}/roles`)
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'Error al obtener los roles de la app')
+  }
+  return data.data
+}
+
+export async function getUserAppRol(userId: number, appId: number): Promise<UserAppRol> {  const { data } = await crmApi.get<ApiResponse<UserAppRol>>(
+    `/usuarios/${userId}/apps/${appId}/rol`,
+  )
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'Error al obtener el rol del usuario en la app')
+  }
+  return data.data
+}
+
+export async function assignUserAppRol(
+  userId: number,
+  appId: number,
+  rolId: number,
+): Promise<{ rol: { id: number; nombre: string }; anterior: { id: number; nombre: string } | null }> {
+  const { data } = await crmApi.post<ApiResponse<{ rol: { id: number; nombre: string }; anterior: { id: number; nombre: string } | null }>>(
+    `/usuarios/${userId}/apps/${appId}/rol`,
+    { rol_id: rolId },
+  )
+  if (!data.success || !data.data) {
+    throw new Error(data.error ?? 'Error al asignar el rol')
+  }
+  return data.data
+}
+
+/** Leave the user without a role of his own in that app (he falls back to his global role). */
+export async function removeUserAppRol(userId: number, appId: number): Promise<void> {
+  const { data } = await crmApi.delete<ApiResponse<unknown>>(
+    `/usuarios/${userId}/apps/${appId}/rol`,
+  )
+  if (!data.success) {
+    throw new Error(data.error ?? 'Error al quitar el rol')
+  }
+}
+
 export async function getUserAppPermisos(userId: number, appId: number): Promise<UserAppPermisos> {
   const { data } = await crmApi.get<ApiResponse<UserAppPermisos>>(
     `/usuarios/${userId}/apps/${appId}/permisos`,

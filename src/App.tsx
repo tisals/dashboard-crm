@@ -32,6 +32,7 @@ import { SeguimientoCalendarioPage } from './pages/SeguimientoCalendarioPage'
 import { PersonasPage } from './pages/PersonasPage'
 import { AppsPorEntidadPage } from './pages/AppsPorEntidadPage'
 import { UsuarioPermisosPage } from './pages/UsuarioPermisosPage'
+import RolesPorAppPage from './pages/RolesPorAppPage'
 import './index.css'
 import { ToastContainer } from './components/Toast'
 
@@ -139,6 +140,7 @@ function ProtectedLayout() {
             <Route path="/settings/personas" element={<PersonasPage />} />
             <Route path="/settings/apps" element={<AppsPorEntidadPage />} />
             <Route path="/settings/usuarios/:userId/permisos" element={<UsuarioPermisosPage />} />
+            <Route path="/settings/roles-por-app" element={<RolesPorAppPage />} />
           </Routes>
         </main>
 

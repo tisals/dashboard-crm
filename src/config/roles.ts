@@ -47,6 +47,7 @@ export const MODULES = {
   SETTINGS_PERSONAS: 'settings-personas',
   APPS_POR_ENTIDAD: 'apps-por-entidad',
   SETTINGS_USUARIOS_PERMISOS: 'settings-usuarios-permisos',
+  ROLES_POR_APP: 'roles-por-app',
   BOT_SESSIONS: 'bot-sessions',
 } as const;
 
@@ -71,6 +72,7 @@ const allPermissions: Permission[] = [
   { module: MODULES.SETTINGS_PERSONAS, actions: ['create', 'read', 'update', 'delete'] },
   { module: MODULES.APPS_POR_ENTIDAD, actions: ['create', 'read', 'update', 'delete'] },
   { module: MODULES.SETTINGS_USUARIOS_PERMISOS, actions: ['create', 'read', 'update', 'delete'] },
+  { module: MODULES.ROLES_POR_APP, actions: ['create', 'read', 'update', 'delete'] },
   { module: MODULES.BOT_SESSIONS, actions: ['read'] },
 ];
 
@@ -138,9 +140,10 @@ export const ROLES: Record<RoleSlug, Role> = {
       { module: MODULES.SETTINGS_PERSONAS, actions: ['create', 'read', 'update', 'delete'] },
       { module: MODULES.APPS_POR_ENTIDAD, actions: ['create', 'read', 'update', 'delete'] },
       { module: MODULES.SETTINGS_USUARIOS_PERMISOS, actions: ['create', 'read', 'update', 'delete'] },
+      { module: MODULES.ROLES_POR_APP, actions: ['create', 'read', 'update', 'delete'] },
       { module: MODULES.BOT_SESSIONS, actions: ['read'] },
     ],
-    modules: [MODULES.DASHBOARD, MODULES.ERP_DASHBOARD, MODULES.SEGURIDAD, MODULES.MAESTROS, MODULES.DIRECTORIO, MODULES.TALENTO, MODULES.FINANZAS, MODULES.SEGUIMIENTOS, MODULES.USUARIOS, MODULES.CIUDADES, MODULES.PRODUCTOS, MODULES.MARCAS, MODULES.SETTINGS_PERSONAS, MODULES.APPS_POR_ENTIDAD, MODULES.SETTINGS_USUARIOS_PERMISOS, MODULES.BOT_SESSIONS],
+    modules: [MODULES.DASHBOARD, MODULES.ERP_DASHBOARD, MODULES.SEGURIDAD, MODULES.MAESTROS, MODULES.DIRECTORIO, MODULES.TALENTO, MODULES.FINANZAS, MODULES.SEGUIMIENTOS, MODULES.USUARIOS, MODULES.CIUDADES, MODULES.PRODUCTOS, MODULES.MARCAS, MODULES.SETTINGS_PERSONAS, MODULES.APPS_POR_ENTIDAD, MODULES.SETTINGS_USUARIOS_PERMISOS, MODULES.ROLES_POR_APP, MODULES.BOT_SESSIONS],
     dashboard: 'admin',
   },
 };
