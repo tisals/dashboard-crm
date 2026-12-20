@@ -1015,6 +1015,9 @@ export interface UserIdentityApp {
   auth_type: 'sanctum' | 'api_key'
   activo: boolean
   entidades_count: number
+  /** The role he holds IN this app (the N:M between users and apps). */
+  rol?: string | null
+  rol_id?: number | null
   permisos_scoped: string[]
   permisos_efectivos: string[]
 }

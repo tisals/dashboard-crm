@@ -506,6 +506,12 @@ export interface UsuarioCreate {
   estado?: string
   /** The entities the user is assigned to (the link that gives it the apps of its brand). */
   entidad_ids?: number[]
+  /**
+   * The role the user holds IN each app (the N:M between users and apps).
+   * A `rol_id` of null means "no role of his own there": he falls back
+   * to the global role.
+   */
+  roles_por_app?: { app_id: number; rol_id: number | null }[]
 }
 
 // ── Producto ──────────────────────────────────────

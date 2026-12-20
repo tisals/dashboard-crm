@@ -10,6 +10,8 @@ import {
   getRoles,
   getEntidades,
   getUsuarioEntidades,
+  getUserIdentity,
+  getApps,
 } from '../api/crmApi'
 import type { Usuario, UsuarioCreate, Entidad } from '../api/types'
 import { SlidePanel } from '../components/SlidePanel'
@@ -258,6 +260,11 @@ function UsuarioFormModal({
   // apps of its brand (Vesta, for the BRP assistance).
   const [entidadIds, setEntidadIds] = useState<number[]>([])
   const [entidadSearch, setEntidadSearch] = useState('')
+  // The role the user holds IN each app (the N:M). A user has ONE global
+  // role and, in each app he reaches, the role he holds there: the
+  // commercial who administers Vesta is a Comercial here and the
+  // administrator of that app.
+  const [rolesPorApp, setRolesPorApp] = useState<Record<number, number | null>>({})
 
   const { data: actualesData } = useQuery({
     queryKey: ['usuario-entidades', usuario?.id],
@@ -271,14 +278,41 @@ function UsuarioFormModal({
     enabled: entidadSearch.trim().length >= 2,
   })
 
+  // The apps of the catalog and the role the user holds in each one.
+  const { data: appsRes } = useQuery({
+    queryKey: ['apps', 'usuario-form'],
+    queryFn: () => getApps({ activo: true, per_page: 100 }),
+  })
+
+  const { data: identidadRes } = useQuery({
+    queryKey: ['usuarios', usuario?.id, 'identity'],
+    queryFn: () => getUserIdentity(usuario!.id),
+    enabled: !!usuario?.id,
+  })
+
   const actuales = (actualesData?.data ?? []) as Entidad[]
   const busqueda = (busquedaData?.data?.data ?? []) as Entidad[]
+  const apps = appsRes?.data?.data ?? []
 
   useEffect(() => {
     if (actuales.length === 0) return
     setEntidadIds(actuales.map(e => e.id))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actualesData])
+
+  // The role he holds in each app. The bundle of the user carries it
+  // (`apps[].rol_id` is the role he holds THERE, not the global one).
+  const appsDelUsuario = identidadRes?.apps ?? []
+
+  useEffect(() => {
+    if (appsDelUsuario.length === 0) return
+    const mapa: Record<number, number | null> = {}
+    for (const a of appsDelUsuario) {
+      mapa[a.id] = a.rol_id ?? null
+    }
+    setRolesPorApp(mapa)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [identidadRes])
 
   const seleccionadas = useMemo(() => {
     const porId = new Map<number, Entidad>()
@@ -290,7 +324,19 @@ function UsuarioFormModal({
     e.preventDefault()
     if (!nombre.trim() || !email.trim() || (!usuario && !password.trim())) return
 
-    const payload: Partial<UsuarioCreate> = { nombre: nombre.trim(), email: email.trim(), rol_id: rolId, estado, entidad_ids: entidadIds }
+    const payload: Partial<UsuarioCreate> = {
+      nombre: nombre.trim(),
+      email: email.trim(),
+      rol_id: rolId,
+      estado,
+      entidad_ids: entidadIds,
+      // The role he holds in each app: the backend links them in the same
+      // act (the N:M between users and apps).
+      roles_por_app: Object.entries(rolesPorApp).map(([appId, r]) => ({
+        app_id: Number(appId),
+        rol_id: r ?? null,
+      })),
+    }
     if (!usuario) {
       ;(payload as UsuarioCreate).password = password
     } else if (password.trim()) {
@@ -424,6 +470,61 @@ function UsuarioFormModal({
                   <span className="ml-2 text-xs text-slate-500">{e.identificacion || e.dominio || ''}</span>
                 </button>
               ))}
+            </div>
+          )}
+        </div>
+
+        {/* The role in each app (the N:M). A user has ONE global role and
+            a role in each app he reaches: the commercial who administers
+            Vesta is a Comercial here and the administrator of that app. */}
+        <div>
+          <label className="block text-sm text-slate-400 mb-1">
+            Rol por app
+            <span className="ml-2 text-xs text-slate-500">
+              (sin rol propio en una app, usa el global)
+            </span>
+          </label>
+
+          {apps.length === 0 ? (
+            <p className="text-xs text-slate-500">No hay apps activas.</p>
+          ) : (
+            <div className="max-h-64 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 divide-y divide-slate-700/60">
+              {apps.map((a) => {
+                const actual = rolesPorApp[a.id] ?? null
+                const esAdminDeLaApp = roles.find((r) => r.id === actual)?.alcance_app != null
+
+                return (
+                  <div key={a.id} className="flex items-center gap-3 px-3 py-2">
+                    <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-slate-700/50 text-slate-300">
+                      {a.slug}
+                    </span>
+                    <span className="text-xs text-slate-400 truncate flex-1">{a.nombre}</span>
+                    <select
+                      value={actual ?? ''}
+                      onChange={(e) =>
+                        setRolesPorApp((prev) => ({
+                          ...prev,
+                          [a.id]: e.target.value === '' ? null : Number(e.target.value),
+                        }))
+                      }
+                      className={`px-2 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                        esAdminDeLaApp
+                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                          : actual
+                            ? 'bg-teal-500/10 text-teal-300 border-teal-500/30'
+                            : 'bg-slate-800 text-slate-400 border-slate-600'
+                      }`}
+                    >
+                      <option value="">Sin rol (usa el global)</option>
+                      {roles.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )
+              })}
             </div>
           )}
         </div>
