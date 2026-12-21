@@ -837,7 +837,7 @@ export async function deleteUsuario(id: number) {
 // ── Roles ──────────────────────────────────────────
 
 export async function getRoles(params?: { per_page?: number }) {
-  const { data } = await crmApi.get<ApiResponse<{ data: { id: number; nombre: string; alcance_app?: string | null }[]; total: number }>>('/roles', { params })
+  const { data } = await crmApi.get<ApiResponse<{ data: { id: number; nombre: string; alcance_app?: string | null; es_bloqueo?: boolean }[]; total: number }>>('/roles', { params })
   return data
 }
 
@@ -906,6 +906,8 @@ export interface AppRoles {
     rol_global: { id: number; nombre: string }
     rol_en_la_app: { id: number; nombre: string } | null
     es_admin_de_la_app: boolean
+    /** The app was taken away from him, even though he would inherit it. */
+    es_bloqueo: boolean
   }[]
 }
 

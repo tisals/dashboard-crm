@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Shield, Users, X, ChevronDown } from 'lucide-react'
+import { Shield, Users, X, ChevronDown, Ban } from 'lucide-react'
 import { getApps, getAppRoles, getRoles, assignUserAppRol, removeUserAppRol } from '../api/crmApi'
 import { showToast } from '../components/Toast'
 import type { AppCatalog } from '../api/types'
@@ -175,6 +175,7 @@ export default function RolesPorAppPage() {
                           actual={u.rol_en_la_app}
                           global={u.rol_global.nombre}
                           esAdmin={u.es_admin_de_la_app}
+                          esBloqueo={u.es_bloqueo}
                           roles={roles}
                           disabled={asignarMut.isPending || quitarMut.isPending}
                           onChange={(rolId) =>
@@ -223,6 +224,7 @@ function RolEnAppSelect({
   actual,
   global,
   esAdmin,
+  esBloqueo,
   roles,
   disabled,
   onChange,
@@ -230,6 +232,7 @@ function RolEnAppSelect({
   actual: { id: number; nombre: string } | null
   global: string
   esAdmin: boolean
+  esBloqueo: boolean
   roles: { id: number; nombre: string }[]
   disabled: boolean
   onChange: (rolId: number | null) => void
@@ -241,11 +244,13 @@ function RolEnAppSelect({
         disabled={disabled}
         onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
         className={`appearance-none pr-8 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-          esAdmin
-            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
-            : actual
-              ? 'bg-teal-500/10 text-teal-300 border-teal-500/30'
-              : 'bg-slate-800 text-slate-400 border-slate-600'
+          esBloqueo
+            ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
+            : esAdmin
+              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+              : actual
+                ? 'bg-teal-500/10 text-teal-300 border-teal-500/30'
+                : 'bg-slate-800 text-slate-400 border-slate-600'
         } disabled:opacity-50`}
       >
         <option value="">Sin rol (usa {global})</option>
@@ -256,11 +261,15 @@ function RolEnAppSelect({
         ))}
       </select>
       <ChevronDown size={13} className="absolute right-2 pointer-events-none text-slate-400" />
-      {esAdmin && (
+      {esBloqueo ? (
+        <span title="No tiene acceso a esta app" className="ml-2 text-rose-400">
+          <Ban size={13} />
+        </span>
+      ) : esAdmin ? (
         <span title="Es administrador de esta app" className="ml-2 text-emerald-400">
           <Shield size={13} />
         </span>
-      )}
+      ) : null}
     </div>
   )
 }

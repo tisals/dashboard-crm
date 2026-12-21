@@ -242,7 +242,7 @@ function UsuarioFormModal({
   isMutating,
 }: {
   usuario: Usuario | null
-  roles: { id: number; nombre: string; alcance_app?: string | null }[]
+  roles: { id: number; nombre: string; alcance_app?: string | null; es_bloqueo?: boolean }[]
   onClose: () => void
   onSubmit: (payload: Partial<UsuarioCreate>) => void
   isMutating: boolean
@@ -252,6 +252,10 @@ function UsuarioFormModal({
   const [password, setPassword] = useState('')
   const [rolId, setRolId] = useState(usuario?.rol_id ?? roles[0]?.id ?? 1)
   const [estado, setEstado] = useState(usuario?.estado ?? 'Activo')
+  // "Sin acceso" no es un tipo de usuario: solo significa algo POR APP
+  // (quitarle una app a alguien que la heredaria). En el rol global no
+  // tiene sentido, asi que no se ofrece.
+  const rolesGlobales = roles.filter((r) => !r.es_bloqueo)
   // The role that manages an APP (the psychologist leader of the BRP
   // assistance): its scope is the whole client list of that app, so the
   // entities assigned do NOT define what it reaches.
@@ -390,7 +394,7 @@ function UsuarioFormModal({
             onChange={e => setRolId(Number(e.target.value))}
             className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500"
           >
-            {roles.map(r => (
+            {rolesGlobales.map(r => (
               <option key={r.id} value={r.id}>{r.nombre}</option>
             ))}
           </select>
@@ -492,6 +496,7 @@ function UsuarioFormModal({
               {apps.map((a) => {
                 const actual = rolesPorApp[a.id] ?? null
                 const esAdminDeLaApp = roles.find((r) => r.id === actual)?.alcance_app != null
+                const esBloqueo = roles.find((r) => r.id === actual)?.es_bloqueo === true
 
                 return (
                   <div key={a.id} className="flex items-center gap-3 px-3 py-2">
@@ -508,11 +513,13 @@ function UsuarioFormModal({
                         }))
                       }
                       className={`px-2 py-1 rounded-lg text-xs font-medium border transition-colors ${
-                        esAdminDeLaApp
-                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
-                          : actual
-                            ? 'bg-teal-500/10 text-teal-300 border-teal-500/30'
-                            : 'bg-slate-800 text-slate-400 border-slate-600'
+                        esBloqueo
+                          ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
+                          : esAdminDeLaApp
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                            : actual
+                              ? 'bg-teal-500/10 text-teal-300 border-teal-500/30'
+                              : 'bg-slate-800 text-slate-400 border-slate-600'
                       }`}
                     >
                       <option value="">Sin rol (usa el global)</option>
