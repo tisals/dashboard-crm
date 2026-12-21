@@ -249,6 +249,8 @@ function UsuarioFormModal({
 }) {
   const [nombre, setNombre] = useState(usuario?.nombre ?? '')
   const [email, setEmail] = useState(usuario?.email ?? '')
+  // El telefono con el que la persona puede entrar (ademas del correo).
+  const [telefono, setTelefono] = useState(usuario?.telefono ?? '')
   const [password, setPassword] = useState('')
   const [rolId, setRolId] = useState(usuario?.rol_id ?? roles[0]?.id ?? 1)
   const [estado, setEstado] = useState(usuario?.estado ?? 'Activo')
@@ -331,6 +333,8 @@ function UsuarioFormModal({
     const payload: Partial<UsuarioCreate> = {
       nombre: nombre.trim(),
       email: email.trim(),
+      // El telefono: vacio lo borra (asi se puede quitar).
+      telefono: telefono.trim(),
       rol_id: rolId,
       estado,
       entidad_ids: entidadIds,
@@ -372,6 +376,22 @@ function UsuarioFormModal({
             required
             className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500"
           />
+        </div>
+
+        <div>
+          <label className="block text-sm text-slate-400 mb-1">
+            Teléfono (con este también puede entrar)
+          </label>
+          <input
+            type="tel"
+            value={telefono}
+            onChange={e => setTelefono(e.target.value)}
+            placeholder="313 494 1237"
+            className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500"
+          />
+          <p className="mt-1 text-[11px] text-slate-500">
+            Un móvil colombiano: 10 dígitos, con o sin el +57. Es el otro modo de entrar.
+          </p>
         </div>
 
         <div>

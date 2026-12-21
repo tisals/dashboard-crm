@@ -133,9 +133,13 @@ function mensajeDeLogin(code: string, status: number): string {
 /**
  * POST /api/v1/auth/login against Mercurio. Returns the wrapped
  * `{success, data: {token, access_token, ...}}` envelope.
+ *
+ * The identifier is EITHER the email OR the phone: they travel apart so
+ * the CRM resolves against the right column without guessing.
  */
 export async function loginMercurio(payload: {
-  email: string
+  email?: string
+  telefono?: string
   password: string
 }): Promise<MercurioLoginResponse> {
   // We bypass `mercuryApi` here on purpose — at login time the JWT is not

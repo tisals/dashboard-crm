@@ -492,6 +492,8 @@ export interface Usuario {
   id: number
   nombre: string
   email: string
+  /** The phone the person can log in with (besides the email). */
+  telefono?: string | null
   rol_id: number
   estado: string
   created_at: string
@@ -501,6 +503,8 @@ export interface Usuario {
 export interface UsuarioCreate {
   nombre: string
   email: string
+  /** The phone the person can log in with (besides the email). */
+  telefono?: string
   password?: string
   rol_id: number
   estado?: string

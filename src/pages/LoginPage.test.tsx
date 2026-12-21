@@ -42,7 +42,7 @@ describe('LoginPage: el error que se lee', () => {
         <LoginPage />
       </MemoryRouter>,
     )
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: email } })
+    fireEvent.change(screen.getByLabelText('Correo o teléfono'), { target: { value: email } })
     fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: password } })
     fireEvent.click(screen.getByRole('button', { name: /iniciar sesión/i }))
   }
@@ -98,5 +98,42 @@ describe('LoginPage: el error que se lee', () => {
     escribirYEnviar()
 
     await waitFor(() => expect(screen.getByText(/tu usuario está inactivo/i)).toBeInTheDocument())
+  })
+})
+
+describe('LoginPage: el identificador', () => {
+  beforeEach(() => {
+    login.mockReset()
+    login.mockResolvedValue({
+      success: true,
+      data: { access_token: 'jwt', token: 'sanctum', user: { id: 1, email: 'x@y.z', name: 'X' } },
+    })
+  })
+
+  function escribir(identificador: string) {
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText('Correo o teléfono'), { target: { value: identificador } })
+    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'la-clave-mia' } })
+    fireEvent.click(screen.getByRole('button', { name: /iniciar sesión/i }))
+  }
+
+  it('un correo viaja en su propio campo', async () => {
+    escribir('alguien@empresa.com')
+
+    await waitFor(() =>
+      expect(login).toHaveBeenCalledWith({ email: 'alguien@empresa.com', password: 'la-clave-mia' }),
+    )
+  })
+
+  it('un movil viaja en su propio campo, para que el CRM no adivine', async () => {
+    escribir('313 494 1237')
+
+    await waitFor(() =>
+      expect(login).toHaveBeenCalledWith({ telefono: '313 494 1237', password: 'la-clave-mia' }),
+    )
   })
 })

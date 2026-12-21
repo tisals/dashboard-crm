@@ -34,7 +34,9 @@ function errorDePantalla(err: unknown): ErrorDePantalla {
 export function LoginPage() {
   const navigate = useNavigate()
   const { login: authLogin } = useAuth()
-  const [email, setEmail] = useState('')
+  // El identificador: el correo O el telefono. La persona escribe en el
+  // mismo campo el que recuerda, y aca se decide cual de los dos es.
+  const [identificador, setIdentificador] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<ErrorDePantalla | null>(null)
   const [loading, setLoading] = useState(false)
@@ -45,7 +47,15 @@ export function LoginPage() {
     setLoading(true)
 
     try {
-      const response = await loginMercurio({ email, password })
+      // El '@' decide: con '@' es un correo, sin '@' es un movil. El
+      // movil viaja en su propio campo para que el CRM no tenga que
+      // adivinar.
+      const esCorreo = identificador.includes('@')
+      const response = await loginMercurio(
+        esCorreo
+          ? { email: identificador, password }
+          : { telefono: identificador, password },
+      )
       if (
         !response.success ||
         !response.data ||
@@ -111,18 +121,18 @@ export function LoginPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label htmlFor="login-email" className="block text-sm text-slate-400 mb-2">
-              Email
+              Correo o teléfono
             </label>
             <input
               id="login-email"
-              type="email"
-              value={email}
-              onChange={e => setEmail(e.target.value)}
+              type="text"
+              value={identificador}
+              onChange={e => setIdentificador(e.target.value)}
               required
               autoComplete="username"
               name="email"
               className="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500"
-              placeholder="tu@email.com"
+              placeholder="tu@email.com o tu móvil"
             />
           </div>
 
