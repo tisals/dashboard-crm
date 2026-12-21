@@ -43,6 +43,10 @@ interface Props {
  * Below: input + "+ Agregar" for adding a vista, plus a destructive
  * "Reset a defaults del rol" action and a "Sync (replace-all)" modal that
  * takes the complete vistas[] as a textarea (useful for bulk paste).
+ *
+ * The wildcard button grants every vista of the app ('*'). It does NOT make
+ * the person an administrator of the app: that comes from the role the user
+ * holds in that app (see the "Roles por App" screen).
  */
 export function PermissionsMatrix({
   userId,
@@ -190,10 +194,10 @@ export function PermissionsMatrix({
             }}
             disabled={scoped.includes('*') || grantMut.isPending}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-default"
-            title="Le da TODOS los permisos de esta app (el comodín '*'). Así la app lo reconoce como su administrador, no como un usuario más."
+            title="Le da TODAS las vistas de esta app (el comodín '*'). Quién administra la app se decide en «Roles por App», con el rol de la persona: el comodín ya no la convierte en administrador."
           >
             <KeyRound size={14} />
-            {scoped.includes('*') ? 'Administra la app' : 'Dar acceso total'}
+            {scoped.includes('*') ? 'Todas las vistas' : 'Todos los permisos'}
           </button>
           <button
             type="button"
