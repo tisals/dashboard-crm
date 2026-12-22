@@ -269,6 +269,10 @@ function UsuarioFormModal({
   // The entities the user is assigned to. The link is what gives it the
   // apps of its brand (Vesta, for the BRP assistance).
   const [entidadIds, setEntidadIds] = useState<number[]>([])
+  // The entities picked in THIS form. The search clears itself when you
+  // pick one, so without keeping it the chip disappears and the pick
+  // looks like it did nothing.
+  const [elegidas, setElegidas] = useState<Entidad[]>([])
   const [entidadSearch, setEntidadSearch] = useState('')
   // The role the user holds IN each app (the N:M). A user has ONE global
   // role and, in each app he reaches, the role he holds there: the
@@ -317,7 +321,13 @@ function UsuarioFormModal({
 
   useEffect(() => {
     if (actuales.length === 0) return
-    setEntidadIds(actuales.map(e => e.id))
+    // The entities already assigned MERGE with the ones picked now: a
+    // refetch of the list must not throw away what the user just chose.
+    setEntidadIds(prev => {
+      const ids = new Set(actuales.map(e => e.id))
+      prev.forEach(id => ids.add(id))
+      return [...ids]
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actualesData])
 
@@ -337,9 +347,11 @@ function UsuarioFormModal({
 
   const seleccionadas = useMemo(() => {
     const porId = new Map<number, Entidad>()
-    for (const e of [...actuales, ...busqueda]) porId.set(e.id, e)
+    // `elegidas` va en la mezcla: la busqueda se limpia al elegir y sin
+    // ellas la etiqueta desapareceria (y pareceria que no se eligio nada).
+    for (const e of [...actuales, ...elegidas, ...busqueda]) porId.set(e.id, e)
     return entidadIds.map(id => porId.get(id)).filter(Boolean) as Entidad[]
-  }, [entidadIds, actuales, busqueda])
+  }, [entidadIds, actuales, elegidas, busqueda])
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -467,7 +479,10 @@ function UsuarioFormModal({
                   {e.nombre}
                   <button
                     type="button"
-                    onClick={() => setEntidadIds(prev => prev.filter(id => id !== e.id))}
+                    onClick={() => {
+                      setElegidas(prev => prev.filter(x => x.id !== e.id))
+                      setEntidadIds(prev => prev.filter(id => id !== e.id))
+                    }}
                     className="text-teal-300 hover:text-red-400 transition-colors"
                     title="Quitar"
                   >
@@ -500,6 +515,7 @@ function UsuarioFormModal({
                   key={e.id}
                   type="button"
                   onClick={() => {
+                    setElegidas(prev => (prev.some(x => x.id === e.id) ? prev : [...prev, e]))
                     setEntidadIds(prev => (prev.includes(e.id) ? prev : [...prev, e.id]))
                     setEntidadSearch('')
                   }}
