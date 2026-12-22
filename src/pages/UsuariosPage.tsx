@@ -242,7 +242,7 @@ function UsuarioFormModal({
   isMutating,
 }: {
   usuario: Usuario | null
-  roles: { id: number; nombre: string; alcance_app?: string | null; es_bloqueo?: boolean }[]
+  roles: { id: number; nombre: string; alcance_app?: string | null; categoria?: 'staff' | 'cliente'; es_bloqueo?: boolean }[]
   onClose: () => void
   onSubmit: (payload: Partial<UsuarioCreate>) => void
   isMutating: boolean
@@ -262,6 +262,9 @@ function UsuarioFormModal({
   // assistance): its scope is the whole client list of that app, so the
   // entities assigned do NOT define what it reaches.
   const esRolDeApp = Boolean(roles.find(r => r.id === rolId)?.alcance_app)
+  // A CLIENT only reaches the apps of its entity: the CRM refuses to
+  // give it the role of an app its entity does not have.
+  const esRolDeCliente = roles.find(r => r.id === rolId)?.categoria === 'cliente'
   // The entities the user is assigned to. The link is what gives it the
   // apps of its brand (Vesta, for the BRP assistance).
   const [entidadIds, setEntidadIds] = useState<number[]>([])
@@ -508,6 +511,13 @@ function UsuarioFormModal({
               (sin rol propio en una app, usa el global)
             </span>
           </label>
+
+          {esRolDeCliente && (
+            <p className="mb-2 text-[11px] text-amber-300/70">
+              Este usuario es Cliente: solo puede tener el rol de las apps de su entidad. El CRM
+              rechaza las demás.
+            </p>
+          )}
 
           {apps.length === 0 ? (
             <p className="text-xs text-slate-500">No hay apps activas.</p>

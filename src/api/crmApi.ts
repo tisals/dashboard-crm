@@ -837,7 +837,7 @@ export async function deleteUsuario(id: number) {
 // ── Roles ──────────────────────────────────────────
 
 export async function getRoles(params?: { per_page?: number }) {
-  const { data } = await crmApi.get<ApiResponse<{ data: { id: number; nombre: string; alcance_app?: string | null; es_bloqueo?: boolean }[]; total: number }>>('/roles', { params })
+  const { data } = await crmApi.get<ApiResponse<{ data: { id: number; nombre: string; alcance_app?: string | null; categoria?: 'staff' | 'cliente'; es_bloqueo?: boolean }[]; total: number }>>('/roles', { params })
   return data
 }
 
