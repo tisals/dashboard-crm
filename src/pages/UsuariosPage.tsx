@@ -19,6 +19,7 @@ import { CommonCard } from '../components/CommonCard'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { showToast } from '../components/Toast'
 import { useAuth } from '../context/AuthContext'
+import { useDebouncedValue } from '../hooks/useDebouncedValue'
 
 export function UsuariosPage() {
   const navigate = useNavigate()
@@ -281,14 +282,21 @@ function UsuarioFormModal({
     enabled: !!usuario?.id,
   })
 
-  const { data: busquedaData } = useQuery({
-    queryKey: ['entidades', 'usuario-form', entidadSearch],
+  // The search of the entity is debounced: one request per word typed,
+  // not one per key stroke.
+  const entidadSearchDebounced = useDebouncedValue(entidadSearch, 300)
+
+  const { data: busquedaData, isFetching: buscandoEntidad } = useQuery({
+    // The key carries the PARAMS: with the same key and a different
+    // query, React Query keeps the old answer and the search looks
+    // frozen (that is what it did when the scope changed).
+    queryKey: ['entidades', 'usuario-form', { search: entidadSearchDebounced, para_usuarios: true }],
     // `para_usuarios`: el buscador de la ficha es una busqueda de
     // ADMINISTRACION (encontrar la empresa para vincularla a la cuenta),
     // no la lista de trabajo del comercial: la empresa del cliente no
     // esta en la cartera de quien lo administra.
-    queryFn: () => getEntidades({ search: entidadSearch || undefined, per_page: 8, para_usuarios: true }),
-    enabled: entidadSearch.trim().length >= 2,
+    queryFn: () => getEntidades({ search: entidadSearchDebounced || undefined, per_page: 8, para_usuarios: true }),
+    enabled: entidadSearchDebounced.trim().length >= 2,
   })
 
   // The apps of the catalog and the role the user holds in each one.
@@ -502,6 +510,16 @@ function UsuarioFormModal({
                 </button>
               ))}
             </div>
+          )}
+
+          {/* Without this the search was SILENT: no results, no loading,
+              nothing. The screen looked broken instead of empty. */}
+          {entidadSearch.trim().length >= 2 && busqueda.length === 0 && (
+            <p className="mt-1 px-3 py-2 text-xs text-slate-500">
+              {buscandoEntidad
+                ? 'Buscando…'
+                : `Sin resultados para «${entidadSearch.trim()}».`}
+            </p>
           )}
         </div>
 
