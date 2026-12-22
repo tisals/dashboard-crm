@@ -903,6 +903,8 @@ export interface AppRoles {
     usuario_id: number
     nombre: string
     email: string
+    /** 'staff' (el equipo) o 'cliente' (solo ve las apps de su entidad). */
+    categoria: 'staff' | 'cliente'
     rol_global: { id: number; nombre: string }
     rol_en_la_app: { id: number; nombre: string } | null
     es_admin_de_la_app: boolean

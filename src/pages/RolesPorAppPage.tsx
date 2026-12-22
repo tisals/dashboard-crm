@@ -81,6 +81,18 @@ export default function RolesPorAppPage() {
     )
   }, [appRolesRes, busqueda])
 
+  // Los grupos: primero el EQUIPO (sus apps se dan una por una) y
+  // despues los CLIENTES (solo ven las apps de su entidad).
+  const porCategoria = useMemo(() => {
+    const staff = usuarios.filter((u) => u.categoria !== 'cliente')
+    const clientes = usuarios.filter((u) => u.categoria === 'cliente')
+
+    return [
+      { clave: 'staff', titulo: 'Equipo', personas: staff },
+      { clave: 'cliente', titulo: 'Clientes', personas: clientes },
+    ].filter((g) => g.personas.length > 0)
+  }, [usuarios])
+
   return (
     <div className="p-6 space-y-6">
       <div>
@@ -91,30 +103,30 @@ export default function RolesPorAppPage() {
         </p>
       </div>
 
-      {/* Apps */}
-      <div className="border-b border-slate-700 overflow-x-auto">
-        <nav className="flex gap-1 -mb-px" aria-label="Apps">
-          {apps.map((a) => {
-            const isActive = a.id === appId
-            return (
-              <button
-                key={a.id}
-                type="button"
-                onClick={() => setAppId(a.id)}
-                className={`group inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-                  isActive
-                    ? 'border-teal-500 text-teal-300'
-                    : 'border-transparent text-slate-400 hover:text-slate-200 hover:border-slate-600'
-                }`}
-              >
-                <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-slate-700/50">
-                  {a.slug}
-                </span>
-                <span>{a.nombre}</span>
-              </button>
-            )
-          })}
-        </nav>
+      {/* Apps: un selector. Con catorce apps la tira de pestanitas se
+          iba al scroll horizontal y nadie encontraba la suya. */}
+      <div className="flex flex-wrap items-center gap-3 border-b border-slate-700 pb-4">
+        <label htmlFor="roles-por-app-select" className="text-sm text-slate-400">
+          App
+        </label>
+        <select
+          id="roles-por-app-select"
+          value={appId ?? ''}
+          onChange={(e) => setAppId(e.target.value ? Number(e.target.value) : null)}
+          className="min-w-[280px] max-w-md px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-teal-500"
+        >
+          <option value="">Elegí una app…</option>
+          {apps.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.nombre} ({a.slug})
+            </option>
+          ))}
+        </select>
+        {app && (
+          <span className="font-mono text-[11px] px-2 py-1 rounded bg-slate-700/50 text-slate-300">
+            {app.slug}
+          </span>
+        )}
       </div>
 
       {appId === null ? (
@@ -153,59 +165,70 @@ export default function RolesPorAppPage() {
               <thead>
                 <tr className="text-left text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-700">
                   <th className="px-5 py-2.5 font-medium">Persona</th>
-                  <th className="px-5 py-2.5 font-medium">Rol en el CRM</th>
                   <th className="px-5 py-2.5 font-medium">Rol en {app?.slug}</th>
                 </tr>
               </thead>
-              <tbody>
-                {usuarios.map((u) => (
-                  <tr key={u.usuario_id} className="border-b border-slate-700/60 last:border-0">
-                    <td className="px-5 py-3">
-                      <div className="text-slate-200 font-medium">{u.nombre}</div>
-                      <div className="text-xs text-slate-500">{u.email}</div>
-                    </td>
-                    <td className="px-5 py-3">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-slate-700/60 text-slate-300 border border-slate-600">
-                        {u.rol_global.nombre}
+              {porCategoria.map((grupo) => (
+                <tbody key={grupo.clave}>
+                  {/* La categoria ENCABEZA el grupo: el equipo recibe sus
+                      apps una por una; el cliente solo ve las de su
+                      entidad. */}
+                  <tr className="bg-slate-900/60">
+                    <td colSpan={2} className="px-5 py-2">
+                      <span className="text-[11px] uppercase tracking-wider font-semibold text-slate-300">
+                        {grupo.titulo}
+                      </span>
+                      <span className="ml-2 text-[11px] text-slate-500">
+                        {grupo.personas.length} persona{grupo.personas.length === 1 ? '' : 's'}
                       </span>
                     </td>
-                    <td className="px-5 py-3">
-                      <div className="flex items-center gap-2">
-                        <RolEnAppSelect
-                          actual={u.rol_en_la_app}
-                          global={u.rol_global.nombre}
-                          esAdmin={u.es_admin_de_la_app}
-                          esBloqueo={u.es_bloqueo}
-                          roles={roles}
-                          disabled={asignarMut.isPending || quitarMut.isPending}
-                          onChange={(rolId) =>
-                            rolId === null
-                              ? quitarMut.mutate({ usuarioId: u.usuario_id })
-                              : asignarMut.mutate({ usuarioId: u.usuario_id, rolId })
-                          }
-                        />
-                        {u.rol_en_la_app && (
-                          <button
-                            type="button"
-                            title="Quitar el rol de esta app (vuelve al global)"
-                            onClick={() => quitarMut.mutate({ usuarioId: u.usuario_id })}
-                            className="text-slate-500 hover:text-red-400 transition-colors"
-                          >
-                            <X size={14} />
-                          </button>
-                        )}
-                      </div>
-                    </td>
                   </tr>
-                ))}
-                {usuarios.length === 0 && (
+                  {grupo.personas.map((u) => (
+                    <tr key={u.usuario_id} className="border-b border-slate-700/60 last:border-0">
+                      <td className="px-5 py-3">
+                        <div className="text-slate-200 font-medium">{u.nombre}</div>
+                        <div className="text-xs text-slate-500">{u.email}</div>
+                      </td>
+                      <td className="px-5 py-3">
+                        <div className="flex items-center gap-2">
+                          <RolEnAppSelect
+                            actual={u.rol_en_la_app}
+                            global={u.rol_global.nombre}
+                            esAdmin={u.es_admin_de_la_app}
+                            esBloqueo={u.es_bloqueo}
+                            roles={roles}
+                            disabled={asignarMut.isPending || quitarMut.isPending}
+                            onChange={(rolId) =>
+                              rolId === null
+                                ? quitarMut.mutate({ usuarioId: u.usuario_id })
+                                : asignarMut.mutate({ usuarioId: u.usuario_id, rolId })
+                            }
+                          />
+                          {u.rol_en_la_app && (
+                            <button
+                              type="button"
+                              title="Quitar el rol de esta app (vuelve al global)"
+                              onClick={() => quitarMut.mutate({ usuarioId: u.usuario_id })}
+                              className="text-slate-500 hover:text-red-400 transition-colors"
+                            >
+                              <X size={14} />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
+              {usuarios.length === 0 && (
+                <tbody>
                   <tr>
-                    <td colSpan={3} className="px-5 py-10 text-center text-slate-500 text-sm">
+                    <td colSpan={2} className="px-5 py-10 text-center text-slate-500 text-sm">
                       Nadie llega a esta app todavía.
                     </td>
                   </tr>
-                )}
-              </tbody>
+                </tbody>
+              )}
             </table>
           </div>
         </div>
