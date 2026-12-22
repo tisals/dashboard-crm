@@ -283,7 +283,11 @@ function UsuarioFormModal({
 
   const { data: busquedaData } = useQuery({
     queryKey: ['entidades', 'usuario-form', entidadSearch],
-    queryFn: () => getEntidades({ search: entidadSearch || undefined, per_page: 8 }),
+    // `para_usuarios`: el buscador de la ficha es una busqueda de
+    // ADMINISTRACION (encontrar la empresa para vincularla a la cuenta),
+    // no la lista de trabajo del comercial: la empresa del cliente no
+    // esta en la cartera de quien lo administra.
+    queryFn: () => getEntidades({ search: entidadSearch || undefined, per_page: 8, para_usuarios: true }),
     enabled: entidadSearch.trim().length >= 2,
   })
 
