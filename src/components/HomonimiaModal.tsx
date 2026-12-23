@@ -63,6 +63,40 @@ export function HomonimiaModal({ open, entidad, onClose, onResolved }: Props) {
     },
   })
 
+  /**
+   * "Dejarla como está y enriquecer".
+   *
+   * The person says: this is the company, with THIS name; take the rest
+   * of the data. The registry resolves it by the tax id the entity
+   * already carries (that lookup is exact), and the name is kept.
+   *
+   * With no tax id there is nothing to look up: the company stays as it
+   * is and stops being offered for retry.
+   */
+  const dejarComoEsta = useMutation({
+    mutationFn: async () => {
+      const response = await seleccionarCandidatoEnriquecimiento(entidad!.id, {
+        razon_social: entidad!.nombre,
+        nit: entidad!.identificacion || entidad!.nit || '',
+        dejar_como_esta: true,
+      })
+      return response.data
+    },
+    onSuccess: (data: any) => {
+      showToast(
+        data?.estado === 'skipped'
+          ? 'La empresa queda como está'
+          : 'Empresa enriquecida con su NIT',
+        'success',
+      )
+      onResolved()
+      onClose()
+    },
+    onError: (err: unknown) => {
+      showToast(err instanceof Error ? err.message : 'No se pudo enriquecer', 'error')
+    },
+  })
+
   async function buscar() {
     if (!termino.trim()) return
     setBusqueda(termino.trim())
@@ -209,6 +243,24 @@ export function HomonimiaModal({ open, entidad, onClose, onResolved }: Props) {
               )}
             </ul>
           )}
+
+          {/* "Dejarla como está y enriquecer": la empresa es esta, con
+              ESTE nombre; el registro se resuelve por el NIT que ya
+              tiene (esa consulta es exacta) y el nombre no se toca. */}
+          <div className="mt-4 pt-4 border-t border-slate-700">
+            <p className="text-xs text-slate-400 mb-2">
+              {entidad.identificacion || entidad.nit
+                ? `Es esta empresa y solo querés el resto de los datos (CIIU, cámara de comercio, estado). Se resuelve por su NIT ${entidad.identificacion || entidad.nit} y el nombre queda como está.`
+                : 'Si esta empresa no aparece en el registro y está bien así, dejala como está: deja de pedirse en cada reintento.'}
+            </p>
+            <button
+              onClick={() => dejarComoEsta.mutate()}
+              disabled={dejarComoEsta.isPending || seleccionar.isPending}
+              className="w-full px-3 py-2 bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-slate-200 text-sm font-medium rounded-lg transition-colors"
+            >
+              {dejarComoEsta.isPending ? 'Enriqueciendo...' : 'Dejarla como está y enriquecer'}
+            </button>
+          </div>
         </div>
       </div>
     </div>

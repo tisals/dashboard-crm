@@ -220,7 +220,7 @@ export async function buscarEmpresaEnRegistro(razonSocial: string) {
 /** Resolve a homonymy: the user picked the legal name (by NIT). */
 export async function seleccionarCandidatoEnriquecimiento(
   entidadId: number,
-  candidato: { razon_social: string; nit: string },
+  candidato: { razon_social: string; nit: string; dejar_como_esta?: boolean },
 ) {
   const { data } = await crmApi.post<ApiResponse<Entidad>>(
     `/entidad/${entidadId}/enriquecer/seleccionar`,
