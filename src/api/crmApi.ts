@@ -809,7 +809,7 @@ export async function deleteDetalleOportunidad(id: number) {
 
 // ── Usuarios ──────────────────────────────────────
 
-export async function getUsuarios(params?: { search?: string; per_page?: number }) {
+export async function getUsuarios(params?: { search?: string; per_page?: number; categoria?: 'staff' | 'cliente' }) {
   const { data } = await crmApi.get<ApiResponse<{ data: Usuario[]; total: number }>>('/usuarios', { params })
   return data
 }

@@ -27,13 +27,16 @@ export function UsuariosPage() {
   const canManagePermisos = hasPermission('settings-usuarios-permisos', 'read')
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
+  // The people grouped by where their access comes from: the TEAM (the
+  // staff) and the CLIENTS of a brand.
+  const [categoria, setCategoria] = useState<'' | 'staff' | 'cliente'>('')
   const [showModal, setShowModal] = useState(false)
   const [editing, setEditing] = useState<Usuario | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Usuario | null>(null)
 
   const { data: usuariosRes, isLoading } = useQuery({
-    queryKey: ['usuarios', search],
-    queryFn: () => getUsuarios({ search: search || undefined }),
+    queryKey: ['usuarios', search, categoria],
+    queryFn: () => getUsuarios({ search: search || undefined, categoria: categoria || undefined }),
   })
 
   const { data: rolesRes } = useQuery({
@@ -135,6 +138,27 @@ export function UsuariosPage() {
         />
       </div>
 
+      {/* The people grouped by where their access comes from */}
+      <div className="flex gap-2">
+        {[
+          { valor: '', etiqueta: 'Todos' },
+          { valor: 'staff', etiqueta: 'Equipo' },
+          { valor: 'cliente', etiqueta: 'Clientes' },
+        ].map((pestana) => (
+          <button
+            key={pestana.valor || 'todos'}
+            onClick={() => setCategoria(pestana.valor as '' | 'staff' | 'cliente')}
+            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              categoria === pestana.valor
+                ? 'bg-teal-600 text-white'
+                : 'bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700'
+            }`}
+          >
+            {pestana.etiqueta}
+          </button>
+        ))}
+      </div>
+
       {/* Users Grid */}
       <div>
         {isLoading ? (
@@ -154,9 +178,17 @@ export function UsuariosPage() {
                 subtitle={roles.find(r => r.id === u.rol_id)?.nombre ?? '—'}
                 info1={{ text: u.email }}
                 info2={{
-                  text: `Desde: ${u.created_at ? new Date(u.created_at).toLocaleDateString() : '—'}`,
+                  text: u.telefono
+                    ? `${u.telefono} · Desde: ${u.created_at ? new Date(u.created_at).toLocaleDateString() : '—'}`
+                    : `Desde: ${u.created_at ? new Date(u.created_at).toLocaleDateString() : '—'}`,
                 }}
                 tags={[
+                  {
+                    // Where the person's access comes from: the team
+                    // (staff) or the clients of a brand.
+                    label: u.rol?.categoria === 'cliente' ? 'Cliente' : 'Equipo',
+                    variant: u.rol?.categoria === 'cliente' ? ('amber' as const) : ('teal' as const),
+                  },
                   {
                     label: u.estado,
                     variant: u.estado === 'Activo' ? ('emerald' as const) : ('slate' as const),

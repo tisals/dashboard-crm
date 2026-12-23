@@ -244,6 +244,14 @@ export interface EntidadCreate {
   linea_negocio?: string
   rut?: string
   logo?: string
+  /** The enrichment annex: whoever can administer the enrichment can correct it. */
+  clase_riesgo_ul_num?: number
+  clase_riesgo_ul_desc?: string
+  ciiu_codigo?: string
+  sector_economico?: string
+  camara_comercio?: string
+  matricula?: string
+  estado_registro?: string
 }
 
 export interface OportunidadCreate {
@@ -498,6 +506,18 @@ export interface Usuario {
   estado: string
   created_at: string
   rol_nombre?: string
+  /**
+   * The role: its name and the category ('staff' | 'cliente'). The
+   * category says WHERE the person's access comes from: from the user
+   * (staff) or from its tenant (a client of a brand).
+   */
+  rol?: {
+    id: number
+    nombre: string
+    categoria?: 'staff' | 'cliente'
+    es_bloqueo?: boolean
+    alcance_app?: string | null
+  }
 }
 
 export interface UsuarioCreate {
