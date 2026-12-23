@@ -33,6 +33,11 @@ interface CommonCardProps {
   avatarColor?: string // bg class e.g. bg-teal-800 text-teal-400
   info1?: InfoItem
   info2?: InfoItem
+  /**
+   * The info items as a vertical list (one per line). It replaces
+   * info1/info2 when it is there.
+   */
+  lines?: InfoItem[]
   tags?: (TagItem | ReactNode)[]
   actions?: ReactNode[] // Principal buttons/actions at the bottom
   menuItems?: MenuItem[] // Dropdown actions
@@ -51,6 +56,7 @@ export function CommonCard({
   avatarColor = 'bg-teal-800 text-teal-400',
   info1,
   info2,
+  lines,
   tags = [],
   actions = [],
   menuItems = [],
@@ -175,21 +181,32 @@ export function CommonCard({
       </div>
 
       {/* Info Items */}
-      {(info1 || info2) && (
+      {lines && lines.length > 0 ? (
         <div className="space-y-1.5">
-          {info1 && (
-            <div className="flex items-center gap-2 text-slate-400 text-xs">
-              {info1.icon}
-              <span className="truncate">{info1.text}</span>
+          {lines.map((linea, idx) => (
+            <div key={idx} className="flex items-center gap-2 text-slate-400 text-xs">
+              {linea.icon}
+              <span className="truncate">{linea.text}</span>
             </div>
-          )}
-          {info2 && (
-            <div className="flex items-center gap-2 text-slate-400 text-xs">
-              {info2.icon}
-              <span className="truncate">{info2.text}</span>
-            </div>
-          )}
+          ))}
         </div>
+      ) : (
+        (info1 || info2) && (
+          <div className="space-y-1.5">
+            {info1 && (
+              <div className="flex items-center gap-2 text-slate-400 text-xs">
+                {info1.icon}
+                <span className="truncate">{info1.text}</span>
+              </div>
+            )}
+            {info2 && (
+              <div className="flex items-center gap-2 text-slate-400 text-xs">
+                {info2.icon}
+                <span className="truncate">{info2.text}</span>
+              </div>
+            )}
+          </div>
+        )
       )}
 
       {/* Separator & Tags */}

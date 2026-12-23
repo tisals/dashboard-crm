@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, Pencil, Trash2, Search, KeyRound } from 'lucide-react'
+import { Plus, Pencil, Trash2, Search, KeyRound, Phone, Mail, CalendarDays } from 'lucide-react'
 import {
   getUsuarios,
   createUsuario,
@@ -175,13 +175,14 @@ export function UsuariosPage() {
               <CommonCard
                 key={u.id}
                 title={u.nombre}
-                subtitle={roles.find(r => r.id === u.rol_id)?.nombre ?? '—'}
-                info1={{ text: u.email }}
-                info2={{
-                  text: u.telefono
-                    ? `${u.telefono} · Desde: ${u.created_at ? new Date(u.created_at).toLocaleDateString() : '—'}`
-                    : `Desde: ${u.created_at ? new Date(u.created_at).toLocaleDateString() : '—'}`,
-                }}
+                lines={[
+                  { icon: <Phone size={12} />, text: u.telefono || 'Sin teléfono' },
+                  { icon: <Mail size={12} />, text: u.email },
+                  {
+                    icon: <CalendarDays size={12} />,
+                    text: u.created_at ? `Desde: ${new Date(u.created_at).toLocaleDateString()}` : '—',
+                  },
+                ]}
                 tags={[
                   {
                     // Where the person's access comes from: the team
