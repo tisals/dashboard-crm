@@ -54,7 +54,9 @@ export function ToastContainer() {
             className={`pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border backdrop-blur-sm shadow-2xl ${style.bg} min-w-[280px] max-w-md animate-in slide-in-from-right`}
             role="status"
           >
-            <Icon size={18} className={style.iconColor} shrink-0 />
+            {/* `shrink-0` va en el className: como prop, React lo pasa al
+                SVG como atributo booleano y avisa por consola. */}
+            <Icon size={18} className={`${style.iconColor} shrink-0`} />
             <p className="flex-1 text-sm text-slate-100">{t.message}</p>
             <button
               onClick={() => dismiss(t.id)}
