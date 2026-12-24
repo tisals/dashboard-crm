@@ -38,6 +38,11 @@ export function LoginPage() {
   // mismo campo el que recuerda, y aca se decide cual de los dos es.
   const [identificador, setIdentificador] = useState('')
   const [password, setPassword] = useState('')
+  // El segundo factor: el CRM contesta `two_factor_required` y manda el
+  // codigo por correo; la persona lo escribe y se reintenta.
+  const [paso, setPaso] = useState<'credenciales' | 'codigo'>('credenciales')
+  const [codigo, setCodigo] = useState('')
+  const [aviso, setAviso] = useState<string | null>(null)
   const [error, setError] = useState<ErrorDePantalla | null>(null)
   const [loading, setLoading] = useState(false)
 
@@ -51,11 +56,12 @@ export function LoginPage() {
       // movil viaja en su propio campo para que el CRM no tenga que
       // adivinar.
       const esCorreo = identificador.includes('@')
-      const response = await loginMercurio(
-        esCorreo
-          ? { email: identificador, password }
-          : { telefono: identificador, password },
-      )
+      const response = await loginMercurio({
+        ...(esCorreo ? { email: identificador } : { telefono: identificador }),
+        password,
+        // El codigo solo viaja en el reintento.
+        ...(paso === 'codigo' && codigo.trim() ? { code: codigo.trim() } : {}),
+      })
       if (
         !response.success ||
         !response.data ||
@@ -84,10 +90,32 @@ export function LoginPage() {
 
       navigate('/dashboard', { replace: true })
     } catch (err: unknown) {
+      // El reto del segundo factor NO es un fallo: el codigo ya fue
+      // enviado por correo y la persona lo tiene que escribir.
+      if (err instanceof LoginError && err.code === 'two_factor_required' && paso === 'credenciales') {
+        setPaso('codigo')
+        setAviso('Te enviamos un código de verificación a tu correo. Escríbelo para entrar.')
+        return
+      }
+
+      // En el paso del codigo, el mensaje del servidor es el que sabe
+      // ("el codigo no es valido o vencio").
+      if (err instanceof LoginError && err.detalle) {
+        setError({ mensaje: err.detalle, referencia: err.requestId ? `Referencia: ${err.requestId}` : undefined })
+        return
+      }
+
       setError(errorDePantalla(err))
     } finally {
       setLoading(false)
     }
+  }
+
+  function volverA() {
+    setPaso('credenciales')
+    setCodigo('')
+    setAviso(null)
+    setError(null)
   }
 
   return (
@@ -99,6 +127,17 @@ export function LoginPage() {
           <h1 className="text-2xl font-bold text-teal-500">Minerva</h1>
           <p className="text-slate-400 mt-2">Ingresa a tu cuenta</p>
         </div>
+
+        {/* El aviso del segundo factor (no es un error: el codigo va en camino) */}
+        {aviso && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-4 p-3 bg-teal-500/15 border border-teal-500/40 rounded-xl text-teal-200 text-sm"
+          >
+            <p>{aviso}</p>
+          </div>
+        )}
 
         {/* Error */}
         {error && (
@@ -154,13 +193,48 @@ export function LoginPage() {
             />
           </div>
 
+          {paso === 'codigo' && (
+            <div>
+              <label htmlFor="login-codigo" className="block text-sm text-slate-400 mb-2">
+                Código de verificación
+              </label>
+              <input
+                id="login-codigo"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={codigo}
+                onChange={e => setCodigo(e.target.value)}
+                required
+                autoFocus
+                maxLength={8}
+                placeholder="el código que te llegó por correo"
+                className="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500"
+              />
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={loading}
             className="w-full py-3 bg-teal-600 hover:bg-teal-500 disabled:bg-teal-800 disabled:text-slate-500 text-white font-medium rounded-xl transition-colors"
           >
-            {loading ? 'Conectando...' : 'Iniciar sesión'}
+            {loading
+              ? 'Conectando...'
+              : paso === 'codigo'
+                ? 'Verificar código'
+                : 'Iniciar sesión'}
           </button>
+
+          {paso === 'codigo' && (
+            <button
+              type="button"
+              onClick={volverA}
+              className="w-full text-sm text-slate-400 hover:text-slate-200 transition-colors"
+            >
+              Volver a escribir mi correo y contraseña
+            </button>
+          )}
         </form>
 
         {/* Links */}

@@ -75,13 +75,16 @@ export class LoginError extends Error {
   readonly code: string
   readonly requestId: string
   readonly status: number
+  /** The sentence the server sent (the CRM knows more than the code). */
+  readonly detalle?: string
 
-  constructor(code: string, requestId: string, status: number) {
+  constructor(code: string, requestId: string, status: number, detalle?: string) {
     super(mensajeDeLogin(code, status))
     this.name = 'LoginError'
     this.code = code
     this.requestId = requestId
     this.status = status
+    this.detalle = detalle
   }
 }
 
@@ -105,6 +108,10 @@ function mensajeDeLogin(code: string, status: number): string {
       return 'Revisa los datos: el correo debe ser válido y la contraseña tener al menos 8 caracteres.'
     case 'RATE_LIMITED':
       return 'Demasiados intentos. Espera un momento antes de volver a intentarlo.'
+    case 'two_factor_required':
+      return 'Te enviamos un código de verificación. Escríbelo abajo para entrar.'
+    case 'two_factor_rate_limited':
+      return 'Te enviamos demasiados códigos. Espera unos minutos antes de pedir otro.'
     case 'CRM_UNAVAILABLE':
       return 'El servidor de acceso no está disponible. Inténtalo de nuevo en un momento.'
     default:
@@ -141,6 +148,8 @@ export async function loginMercurio(payload: {
   email?: string
   telefono?: string
   password: string
+  /** The code of the second factor: only in the retry, after the challenge. */
+  code?: string
 }): Promise<MercurioLoginResponse> {
   // We bypass `mercuryApi` here on purpose — at login time the JWT is not
   // yet cached, and the request needs no Authorization header.
@@ -172,8 +181,12 @@ export async function loginMercurio(payload: {
       typeof body === 'object' && body && 'detail' in body
         ? (body as { detail?: { error?: string; detail?: string; request_id?: string } }).detail
         : undefined
-
-    throw new LoginError(detail?.error ?? 'LOGIN_FAILED', detail?.request_id ?? '', resp.status)
+    throw new LoginError(
+      detail?.error ?? 'LOGIN_FAILED',
+      detail?.request_id ?? '',
+      resp.status,
+      detail?.detail,
+    )
   }
 
   if (
