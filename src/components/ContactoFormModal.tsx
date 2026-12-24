@@ -64,7 +64,6 @@ export function ContactoFormModal({ entidadId, contacto, entidades = [], onSucce
   function validate(): boolean {
     const errs: FormErrors = {}
     if (!form.nombres.trim()) errs.nombres = 'El nombre es obligatorio'
-    if (!form.apellidos.trim()) errs.apellidos = 'Los apellidos son obligatorios'
     if (form.email_contacto && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email_contacto)) {
       errs.email_contacto = 'Email inválido'
     }
@@ -182,7 +181,7 @@ export function ContactoFormModal({ entidadId, contacto, entidades = [], onSucce
               {errors.nombres && <p className="text-red-400 text-xs mt-1">{errors.nombres}</p>}
             </div>
             <div>
-              <label className="block text-sm text-slate-400 mb-1">Apellidos *</label>
+              <label className="block text-sm text-slate-400 mb-1">Apellidos</label>
               <input type="text" value={form.apellidos} onChange={e => setForm({ ...form, apellidos: e.target.value })}
                 className="w-full px-3 py-2.5 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500" />
               {errors.apellidos && <p className="text-red-400 text-xs mt-1">{errors.apellidos}</p>}

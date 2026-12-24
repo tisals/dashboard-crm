@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import {
   ChevronLeft,
@@ -12,10 +12,20 @@ import {
   MessageSquare,
   Briefcase,
   Building2,
+  Check,
+  Trash2,
+  Download,
 } from 'lucide-react'
-import { getSeguimientos, getUsuarios } from '../api/crmApi'
+import {
+  getSeguimientos,
+  getUsuarios,
+  updateSeguimiento,
+  deleteSeguimiento,
+  downloadIcsUrl,
+} from '../api/crmApi'
 import type { Seguimiento } from '../api/types'
 import { useAuth } from '../context/AuthContext'
+import { SlidePanel } from '../components/SlidePanel'
 
 const DAY_LABELS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 
@@ -53,11 +63,53 @@ function buildWeek(monday: Date): Date[] {
   })
 }
 
+/** Format a date string (ISO or yyyy-MM-dd) as a localized short date. */
+function formatDate(dateStr: string): string {
+  const normalized = dateStr.slice(0, 10)
+  return new Date(normalized + 'T00:00:00').toLocaleDateString('es-ES', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
+function estadoBadgeClass(estado: string): string {
+  switch (estado) {
+    case 'Pendiente': return 'bg-amber-500/20 text-amber-400'
+    case 'Completado': return 'bg-emerald-500/20 text-emerald-400'
+    case 'Cancelado': return 'bg-red-500/20 text-red-400'
+    default: return 'bg-slate-600 text-slate-300'
+  }
+}
+
 export function SeguimientoCalendarioPage() {
   const { user } = useAuth()
   const isAdmin = user?.rol_slug === 'admin' || user?.rol_slug === 'super_admin'
+  const queryClient = useQueryClient()
 
   const [currentMonday, setCurrentMonday] = useState(() => mondayOfWeek(new Date()))
+  const [viewingSeguimiento, setViewingSeguimiento] = useState<Seguimiento | null>(null)
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: number; payload: Partial<{ estado: string }> }) =>
+      updateSeguimiento(id, payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['seguimientos'] }),
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => deleteSeguimiento(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['seguimientos'] }),
+  })
+
+  function handleCompletar(id: number) {
+    if (!confirm('¿Marcar este seguimiento como completado?')) return
+    updateMutation.mutate({ id, payload: { estado: 'Completado' } })
+  }
+
+  function handleEliminar(id: number) {
+    if (!confirm('¿Eliminar este seguimiento? Esta acción no se puede deshacer.')) return
+    deleteMutation.mutate(id)
+  }
 
   // Fetch seguimientos — same endpoint as the list view for consistency.
   // Admin sees all (no user filter), non-admin sees their own.
@@ -103,8 +155,6 @@ export function SeguimientoCalendarioPage() {
   }, [filtered])
 
   const week = buildWeek(currentMonday)
-  const weekStart = fmtDate(week[0])
-  const weekEnd = fmtDate(week[6])
 
   // Count total in this week
   const totalInWeek = week.reduce((acc, d) => {
@@ -235,11 +285,15 @@ export function SeguimientoCalendarioPage() {
                         return (
                           <div
                             key={s.id}
-                            className={`group text-[11px] px-2 py-1.5 rounded-lg border cursor-default transition-colors ${
+                            onClick={() => setViewingSeguimiento(s)}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setViewingSeguimiento(s) } }}
+                            className={`group text-[11px] px-2 py-1.5 rounded-lg border cursor-pointer transition-colors ${
                               s.estado === 'Completado'
-                                ? 'bg-emerald-900/20 border-emerald-800/30 text-emerald-300'
+                                ? 'bg-emerald-900/20 border-emerald-800/30 text-emerald-300 hover:bg-emerald-900/40'
                                 : s.estado === 'Cancelado'
-                                ? 'bg-red-900/20 border-red-800/30 text-red-300'
+                                ? 'bg-red-900/20 border-red-800/30 text-red-300 hover:bg-red-900/40'
                                 : 'bg-slate-700/60 border-slate-600/50 text-slate-200 hover:bg-slate-700'
                             }`}
                           >
@@ -271,6 +325,113 @@ export function SeguimientoCalendarioPage() {
           </div>
         )}
       </div>
+
+      {/* Detail SlidePanel — mirrors the list view's click behavior (B4). */}
+      {viewingSeguimiento && (
+        <SlidePanel open onClose={() => setViewingSeguimiento(null)} title="Detalle de Seguimiento">
+          <div className="space-y-6">
+            {/* Header info */}
+            <div className="flex items-start gap-3">
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                viewingSeguimiento.estado === 'Completado' ? 'bg-emerald-900/60 text-emerald-400' :
+                viewingSeguimiento.estado === 'Cancelado' ? 'bg-red-900/60 text-red-400' :
+                'bg-amber-900/60 text-amber-400'
+              }`}>
+                {viewingSeguimiento.tipo === 'Llamada' ? <Phone size={20} /> :
+                 viewingSeguimiento.tipo === 'Correo' ? <Mail size={20} /> :
+                 viewingSeguimiento.tipo === 'Reunion' ? <CalendarIcon size={20} /> :
+                 <MessageSquare size={20} />}
+              </div>
+              <div className="flex-1 min-w-0">
+                <h2 className="font-semibold text-slate-200">
+                  {`Seguimiento #${viewingSeguimiento.id}`}
+                </h2>
+                <p className="text-sm text-slate-400">
+                  {viewingSeguimiento.tipo} · {formatDate(viewingSeguimiento.fecha)}
+                  {viewingSeguimiento.hora && <span> {viewingSeguimiento.hora}</span>}
+                </p>
+              </div>
+              <a
+                href={downloadIcsUrl(viewingSeguimiento.id)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="p-1.5 rounded-lg hover:bg-teal-500/20 text-slate-400 hover:text-teal-400 shrink-0"
+                title="Exportar .ics"
+              >
+                <Download size={15} />
+              </a>
+            </div>
+
+            {/* Estado badge */}
+            <div>
+              <span className={`px-2.5 py-1 rounded-lg text-xs font-medium ${estadoBadgeClass(viewingSeguimiento.estado)}`}>
+                {viewingSeguimiento.estado}
+              </span>
+            </div>
+
+            {/* Info grid */}
+            <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-4 space-y-3">
+              {viewingSeguimiento.entidad_nombre && (
+                <div className="flex items-center gap-2 text-sm">
+                  <Building2 size={14} className="text-slate-500 shrink-0" />
+                  <span className="text-slate-400">Entidad:</span>
+                  <span className="text-slate-200">{viewingSeguimiento.entidad_nombre}</span>
+                </div>
+              )}
+              {viewingSeguimiento.contacto_nombre && (
+                <div className="flex items-center gap-2 text-sm">
+                  <Phone size={14} className="text-slate-500 shrink-0" />
+                  <span className="text-slate-400">Contacto:</span>
+                  <span className="text-slate-200">{viewingSeguimiento.contacto_nombre}</span>
+                </div>
+              )}
+              {viewingSeguimiento.oportunidad_codigo && (
+                <div className="flex items-center gap-2 text-sm">
+                  <Briefcase size={14} className="text-slate-500 shrink-0" />
+                  <span className="text-slate-400">Oportunidad:</span>
+                  <span className="text-slate-200">{viewingSeguimiento.oportunidad_codigo}</span>
+                </div>
+              )}
+              {viewingSeguimiento.autor_nombre && (
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="text-slate-400">Creado por:</span>
+                  <span className="text-slate-200">{viewingSeguimiento.autor_nombre}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Notas */}
+            {viewingSeguimiento.notas && (
+              <div>
+                <label className="block text-sm text-slate-400 mb-1.5">Notas</label>
+                <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-4">
+                  <p className="text-sm text-slate-300 whitespace-pre-wrap">{viewingSeguimiento.notas}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Actions */}
+            <div className="flex gap-2 pt-2">
+              {viewingSeguimiento.estado === 'Pendiente' && (
+                <button
+                  onClick={() => { handleCompletar(viewingSeguimiento.id); setViewingSeguimiento(null) }}
+                  className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-xl transition-colors"
+                >
+                  <Check size={16} />
+                  Marcar Completado
+                </button>
+              )}
+              <button
+                onClick={() => { handleEliminar(viewingSeguimiento.id); setViewingSeguimiento(null) }}
+                className="flex items-center gap-2 px-4 py-2.5 bg-red-600/20 hover:bg-red-600/40 text-red-400 font-medium rounded-xl transition-colors"
+              >
+                <Trash2 size={16} />
+                Eliminar
+              </button>
+            </div>
+          </div>
+        </SlidePanel>
+      )}
     </div>
   )
 }

@@ -88,7 +88,7 @@ export function SendQuoteModal({ oportunidadId, oportunidad, contactos, onClose,
             value={mensaje}
             onChange={e => setMensaje(e.target.value)}
             rows={8}
-            className="w-full px-3 py-2.5 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500 resize-none font-mono"
+            className="w-full px-3 py-2.5 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500 font-mono"
             placeholder="Escribí tu mensaje aquí..."
           />
           <p className="text-[10px] text-slate-500 mt-1">

@@ -30,6 +30,8 @@ import {
 } from '../api/crmApi'
 import type { Seguimiento, SeguimientoTipo, SeguimientoEstado } from '../api/types'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
+import { useFiltroTenant } from '../context/FiltroTenantContext'
+import { BannerFiltroTenant } from '../components/BannerFiltroTenant'
 import { CommonCard } from '../components/CommonCard'
 import { SlidePanel } from '../components/SlidePanel'
 import type { TagItem, MenuItem } from '../components/CommonCard'
@@ -49,16 +51,6 @@ const ESTADO_OPTIONS: { value: string; label: string }[] = [
   { value: 'Completado', label: 'Completado' },
   { value: 'Cancelado', label: 'Cancelado' },
 ]
-
-function tipoBadgeClass(tipo: string): string {
-  switch (tipo) {
-    case 'Llamada': return 'bg-green-500/20 text-green-400'
-    case 'Correo': return 'bg-blue-500/20 text-blue-400'
-    case 'Reunion': return 'bg-purple-500/20 text-purple-400'
-    case 'Nota': return 'bg-slate-600 text-slate-300'
-    default: return 'bg-slate-600 text-slate-300'
-  }
-}
 
 function estadoBadgeClass(estado: string): string {
   switch (estado) {
@@ -98,6 +90,7 @@ const EMPTY_FILTERS: FiltersState = {
 
 export function SeguimientosPage() {
   const queryClient = useQueryClient()
+  const filtroTenant = useFiltroTenant()
   const [filters, setFilters] = useState<FiltersState>(EMPTY_FILTERS)
   // Local input state for debounced search (does NOT trigger query per keystroke)
   const [searchInput, setSearchInput] = useState('')
@@ -116,12 +109,14 @@ export function SeguimientosPage() {
 
   // Fetch seguimientos with filters
   const { data: seguimientosData, isLoading } = useQuery({
-    queryKey: ['seguimientos', filters],
+    queryKey: ['seguimientos', filters, filtroTenant.tenantId],
     queryFn: () => getSeguimientos({
       tipo: filters.tipo || undefined,
       estado: filters.estado || undefined,
       fecha_desde: filters.fecha_desde || undefined,
       fecha_hasta: filters.fecha_hasta || undefined,
+      // The filter of the header wins over the one of the screen.
+      tenant_id: filtroTenant.tenantId ?? undefined,
       per_page: 50,
     }),
     placeholderData: (prev) => prev, // Keep previous data while fetching
@@ -225,6 +220,7 @@ export function SeguimientosPage() {
 
   return (
     <div className="relative space-y-6">
+      <BannerFiltroTenant />
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -414,8 +410,6 @@ export function SeguimientosPage() {
                         onDelete={() => handleEliminar(s.id)}
                         onView={() => setViewingSeguimiento(s)}
                         onClone={() => { setCloneSeguimiento(s); setShowCreateModal(true) }}
-                        isCompleting={updateMutation.isPending}
-                        isDeleting={deleteMutation.isPending}
                       />
                     ))}
                   </div>
@@ -585,8 +579,6 @@ function SeguimientoRow({
   onDelete,
   onView,
   onClone,
-  isCompleting,
-  isDeleting,
 }: {
   seguimiento: Seguimiento
   onCompletar: () => void
@@ -594,8 +586,6 @@ function SeguimientoRow({
   onDelete: () => void
   onView: () => void
   onClone: () => void
-  isCompleting: boolean
-  isDeleting: boolean
 }) {
   const menuItems: MenuItem[] = [
     ...(seguimiento.estado === 'Pendiente'
@@ -614,14 +604,6 @@ function SeguimientoRow({
     { label: seguimiento.estado, variant: estadoVariant },
     { label: seguimiento.tipo, variant: 'slate' },
   ]
-
-  const tipoIconMap: Record<string, React.ReactNode> = {
-    Llamada: <Phone size={12} />,
-    Correo: <Mail size={12} />,
-    Reunion: <Calendar size={12} />,
-    Nota: <MessageSquare size={12} />,
-    Otro: <MoreHorizontal size={12} />,
-  }
 
   return (
     <CommonCard
@@ -672,7 +654,9 @@ function CreateSeguimientoForm({
   const [notas, setNotas] = useState(initial?.notas ?? '')
   const [fecha, setFecha] = useState(initial?.fecha ?? new Date().toISOString().slice(0, 10))
   const [hora, setHora] = useState(initial?.hora ?? '')
-  const [estado, setEstado] = useState<SeguimientoEstado>('Pendiente')
+  // A NEW follow-up is always pending: there is nothing to complete yet.
+  // (The setter of the form of EDIT is the one that changes it.)
+  const [estado] = useState<SeguimientoEstado>('Pendiente')
   const [entidadId, setEntidadId] = useState<number | undefined>(initial?.entidad_id ?? undefined)
   const [contactoId, setContactoId] = useState<number | undefined>(initial?.contacto_id ?? undefined)
   const [oportunidadId, setOportunidadId] = useState<number | undefined>(initial?.oportunidad_id ?? undefined)
@@ -796,7 +780,7 @@ function CreateSeguimientoForm({
           required
           rows={4}
           placeholder="Detalle de la interacción..."
-          className="w-full px-4 py-3 bg-slate-900 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500 resize-none text-sm"
+          className="w-full px-4 py-3 bg-slate-900 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500 text-sm"
         />
       </div>
 
@@ -927,7 +911,7 @@ function EditSeguimientoForm({
           required
           rows={4}
           placeholder="Detalle de la interacción..."
-          className="w-full px-4 py-3 bg-slate-900 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500 resize-none text-sm"
+          className="w-full px-4 py-3 bg-slate-900 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500 text-sm"
         />
       </div>
 

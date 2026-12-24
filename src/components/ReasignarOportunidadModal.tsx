@@ -104,7 +104,6 @@ export function ReasignarOportunidadModal({
 
   const canProceed = !!oppSeleccionada
   const isSameEntity = oppSeleccionada?.entidad_id === oportunidadActual.entidad_id
-  const swapValid = mode === 'swap' && !isSameEntity && oppSeleccionada != null
 
   return createPortal(
     <>
@@ -189,7 +188,7 @@ export function ReasignarOportunidadModal({
                 showAll
                 filterByEntidadId={null}
                 placeholder="Código o nombre de cliente..."
-                onChange={(id, opp) => {
+                onChange={(_id, opp) => {
                   setOppSeleccionada(opp ?? null)
                 }}
               />

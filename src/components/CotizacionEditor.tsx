@@ -46,7 +46,7 @@ export function CotizacionEditor({ oportunidad, onSave }: Props) {
               value={form[key]}
               onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
               rows={2}
-              className="w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-slate-200 text-sm focus:outline-none focus:border-teal-500 resize-none"
+              className="w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-slate-200 text-sm focus:outline-none focus:border-teal-500"
             />
           ) : (
             <input

@@ -148,7 +148,7 @@ export function ProductoFormModal({ initialData, onClose }: Props) {
             value={form.descripcion}
             onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
             rows={3}
-            className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none"
+            className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500"
           />
         </div>
 

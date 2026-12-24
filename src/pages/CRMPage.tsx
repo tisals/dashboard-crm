@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useCallback, useRef, memo } from 'react'
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery, keepPreviousData } from '@tanstack/react-query'
-import { useSearchParams, useOutletContext } from 'react-router-dom'
+import { useSearchParams, useOutletContext, Link } from 'react-router-dom'
 import {
   DndContext,
   DragOverlay,
@@ -36,15 +36,19 @@ import {
   getDetallesOportunidad,
   createDetalleOportunidad,
   updateDetalleOportunidad,
+  deleteDetalleOportunidad,
   getProductos,
-  getMaestros,
+  getContacto,
   getEntidadUsuarios,
+  getEntidad,
   deleteOportunidad,
   versionarOportunidad,
   bulkMoveOportunidades,
 } from '../api/crmApi'
 import { useAuth } from '../context/AuthContext'
-import type { Oportunidad, OportunidadEstado, Entidad, DetalleOportunidadBackend, Producto, Maestro, Usuario, DetalleOportunidadCreate } from '../api/types'
+import { useFiltroTenant } from '../context/FiltroTenantContext'
+import { BannerFiltroTenant } from '../components/BannerFiltroTenant'
+import type { Oportunidad, Entidad, DetalleOportunidadBackend, Producto, Usuario, DetalleOportunidadCreate } from '../api/types'
 import type { CRMLayoutContext } from './CRMLayout'
 import { SeguimientoModal } from '../components/SeguimientoModal'
 import { CotizacionEditor } from '../components/CotizacionEditor'
@@ -67,37 +71,6 @@ interface Column {
   id: ColumnId
   label: string
   color: string
-}
-
-// ── Estados desde maestros ──────────────────────────
-function buildColumns(maestrosEstado: Maestro[]): Column[] {
-  const internalEstados: OportunidadEstado[] = ['Borrador', 'Enviada', 'Aceptada', 'Rechazada', 'Ganada', 'Perdida']
-  const colors: Record<string, string> = {
-    Borrador: 'bg-slate-600', Enviada: 'bg-blue-600', Aceptada: 'bg-purple-600',
-    Rechazada: 'bg-red-600', Ganada: 'bg-emerald-600', Perdida: 'bg-gray-600',
-  }
-  // Construir mapa: nombreMaestro → estadoInterno
-  const nameToInternal: Record<string, OportunidadEstado> = {}
-  // Maestros con nombre directo (ej: "Borrador" → "Borrador")
-  for (const est of internalEstados) {
-    nameToInternal[est] = est
-  }
-
-  // Recorrer maestros reales y crear columnas
-  const seen = new Set<OportunidadEstado>()
-  const cols: Column[] = []
-  for (const m of maestrosEstado) {
-    const internal = nameToInternal[m.nombre]
-    if (internal && !seen.has(internal)) {
-      seen.add(internal)
-      cols.push({
-        id: internal,
-        label: m.nombre,
-        color: colors[internal] ?? 'bg-slate-600',
-      })
-    }
-  }
-  return cols
 }
 
 // ── Sortable Card ────────────────────────────────
@@ -370,9 +343,9 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
   }
 
   return (
-    <div className="flex flex-wrap gap-3">
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
       {/* Search / Código */}
-      <div className="relative flex-1 min-w-40">
+      <div className="relative">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" style={{ top: '50%' }} />
         <input
           type="text"
@@ -390,7 +363,7 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
       <select
         value={filters.estado}
         onChange={e => onChange({ ...filters, estado: e.target.value })}
-        className="px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
+        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
       >
         <option value="">Todos los estados</option>
         {estadosOptions.map(col => (
@@ -402,7 +375,7 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
       <div className="relative">
         <button
           onClick={() => setShowEntidadSearch(v => !v)}
-          className="px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-sm text-left min-w-40 flex items-center justify-between gap-2"
+          className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-sm text-left flex items-center justify-between gap-2"
         >
           <span className={filters.entidad_id && entidadName ? 'text-slate-200' : 'text-slate-500'}>
             {filters.entidad_id && entidadName ? entidadName : 'Todas las entidades'}
@@ -444,7 +417,7 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
       <select
         value={filters.producto_id}
         onChange={e => onChange({ ...filters, producto_id: e.target.value })}
-        className="px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
+        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
       >
         <option value="">Todos los productos</option>
         {(productos ?? []).map(p => (
@@ -457,7 +430,7 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
         type="date"
         value={filters.fecha_desde}
         onChange={e => onChange({ ...filters, fecha_desde: e.target.value })}
-        className="px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
+        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
         placeholder="Desde"
       />
 
@@ -466,7 +439,7 @@ const FilterBar = memo(function FilterBar({ filters, onChange, entidadName, prod
         type="date"
         value={filters.fecha_hasta}
         onChange={e => onChange({ ...filters, fecha_hasta: e.target.value })}
-        className="px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
+        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 text-sm focus:outline-none focus:border-teal-500"
         placeholder="Hasta"
       />
     </div>
@@ -629,7 +602,7 @@ function NuevaOportunidadModal({
             onChange={e => setObservaciones(e.target.value)}
             rows={3}
             placeholder="Notas iniciales..."
-            className="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500 resize-none"
+            className="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500"
           />
         </div>
 
@@ -745,10 +718,8 @@ export function CRMPage() {
   const [searchParams] = useSearchParams()
   const {
     selectedPipelineId,
-    setSelectedPipelineId,
     pipelines: contextPipelines,
     view,
-    setView,
     createSignal,
   } = useOutletContext<CRMLayoutContext>()
   const [activeId, setActiveId] = useState<number | null>(null)
@@ -759,16 +730,15 @@ export function CRMPage() {
   const [seguimientoContacto, setSeguimientoContacto] = useState<{ id: number; nombre: string } | null>(null)
   const [selectedOppIds, setSelectedOppIds] = useState<Set<number>>(new Set())
   const [showBulkMove, setShowBulkMove] = useState(false)
-  const [bulkTargetEtapaId, setBulkTargetEtapaId] = useState<number | null>(null)
   // Kanban sticky scrollbar: ref to the actual scroll container + a "shim" track
   // that mirrors its scrollLeft. The shim is `sticky bottom-0` so the bar stays
   // visible even when the user scrolls vertically through long kanban cards.
   const kanbanScrollRef = useRef<HTMLDivElement | null>(null)
   const kanbanShimRef = useRef<HTMLDivElement | null>(null)
   const [kanbanMaxScroll, setKanbanMaxScroll] = useState(0)
-  const [kanbanScrollLeft, setKanbanScrollLeft] = useState(0)
   const { user } = useAuth()
   const isAdmin = user?.rol_slug === 'admin' || user?.rol_slug === 'super_admin'
+  const filtroTenant = useFiltroTenant()
 
   const [filters, setFilters] = useState({
     search: '',
@@ -782,11 +752,24 @@ export function CRMPage() {
 
   // Initialize filters from URL params (e.g. when navigated from DirectorioPage)
   useEffect(() => {
-    const entidadId = searchParams.get('entidad_id')
-    if (entidadId) {
-      setFilters(prev => prev.entidad_id === entidadId ? prev : { ...prev, entidad_id: entidadId })
-    }
+    const entidadId = searchParams.get('entidad_id') ?? ''
+    setFilters(prev => prev.entidad_id === entidadId ? prev : { ...prev, entidad_id: entidadId })
   }, [searchParams])
+
+  // Read deep-link filter for chip display (independent of filters state so the chip
+  // disappears immediately when the user clicks "Quitar filtro" without waiting
+  // for the filters state to settle).
+  const filterEntidadIdRaw = searchParams.get('entidad_id')
+  const filterEntidadId = filterEntidadIdRaw ? Number(filterEntidadIdRaw) : null
+
+  // Fetch the entidad name to show in the chip when arriving from a deep link
+  const { data: filterEntidadData } = useQuery({
+    queryKey: ['entidad', filterEntidadId],
+    queryFn: () => getEntidad(filterEntidadId!),
+    enabled: filterEntidadId !== null,
+    staleTime: 5 * 60 * 1000,
+  })
+  const filterEntidadName = filterEntidadData?.data?.nombre
 
   // Input value is local + immediate; filters.search is debounced so the
   // query only refires after the user stops typing.
@@ -908,11 +891,14 @@ export function CRMPage() {
     fetchNextPage,
     error,
   } = useInfiniteQuery({
-    queryKey: ['oportunidades', filters, sortBy, sortOrder],
+    queryKey: ['oportunidades', filters, sortBy, sortOrder, filtroTenant.tenantId],
     queryFn: async ({ pageParam = 1 }) => {
       const res = await getOportunidades({
         search: filters.search || undefined,
         estado: filters.estado || undefined,
+        // The filter of the header is by brand; the one of the screen is
+        // a company, and it is a different thing.
+        tenant_id: filtroTenant.tenantId ?? undefined,
         entidad_id: filters.entidad_id ? Number(filters.entidad_id) : undefined,
         producto_id: filters.producto_id ? Number(filters.producto_id) : undefined,
         fecha_desde: filters.fecha_desde || undefined,
@@ -1124,7 +1110,6 @@ export function CRMPage() {
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       setSelectedOppIds(new Set())
       setShowBulkMove(false)
-      setBulkTargetEtapaId(null)
     },
   })
 
@@ -1201,8 +1186,18 @@ export function CRMPage() {
     setLineasError(null)
     setLineasSuccess(false)
     try {
+      // DELTA-SYNC: detectar líneas que existían en el backend pero fueron removidas localmente
+      const lineasIds = new Set(lineas.filter(l => l.id != null).map(l => l.id))
+      const deletedIds = detallesData
+        .filter((d: DetalleOportunidadBackend) => !lineasIds.has(d.id))
+        .map((d: DetalleOportunidadBackend) => d.id)
+
+      for (const deletedId of deletedIds) {
+        await deleteDetalleOportunidad(deletedId)
+      }
+
       const validLines = lineas.filter(l => l.producto_id)
-      if (validLines.length === 0) {
+      if (validLines.length === 0 && deletedIds.length === 0) {
         setLineasError('Agregá al menos un producto a las líneas.')
         return
       }
@@ -1373,10 +1368,24 @@ export function CRMPage() {
   function handleAddSeguimiento(oportunidadId: number) {
     const oportunidad = oportunidades.find(o => o.id === oportunidadId)
     if (!oportunidad?.contacto_id) return
-    handleOpenSeguimiento(
-      oportunidad.contacto_id,
-      oportunidad.contacto_nombre ?? `Contacto #${oportunidad.contacto_id}`,
-    )
+
+    // The name of the contact is NOT on the opportunity: it is asked for
+    // here, so the modal shows the name and not "Contacto #2621".
+    void getContacto(oportunidad.contacto_id)
+      .then((respuesta) => {
+        const contacto = respuesta?.data
+        const nombre = contacto
+          ? [contacto.nombres, contacto.apellidos].filter(Boolean).join(' ')
+          : ''
+
+        handleOpenSeguimiento(oportunidad.contacto_id!, nombre || `Contacto #${oportunidad.contacto_id}`)
+      })
+      .catch(() =>
+        handleOpenSeguimiento(
+          oportunidad.contacto_id!,
+          `Contacto #${oportunidad.contacto_id}`,
+        ),
+      )
   }
 
   function handleSeguimientoLogged() {
@@ -1443,6 +1452,7 @@ export function CRMPage() {
     <>
     <div className="flex gap-0">
       <div className="flex-1 min-w-0 space-y-6">
+        <BannerFiltroTenant />
       {/* Header */}
       <div className="flex flex-col md:flex-row md:flex-wrap md:items-center justify-between gap-4">
         <div>
@@ -1463,6 +1473,27 @@ export function CRMPage() {
         inputSearch={searchInput}
         onSearchChange={setSearchInput}
       />
+
+      {/* Active filter chip — shown when arriving from a deep link like
+          /crm?entidad_id=X (e.g. user clicked an oportunidad from DirectorioPage) */}
+      {filterEntidadId !== null && (
+        <div className="flex items-center gap-2 px-4 py-2.5 bg-teal-900/20 border border-teal-700/40 rounded-xl">
+          <span className="text-xs font-semibold uppercase tracking-wider text-teal-400">
+            Filtrando por
+          </span>
+          <span className="text-sm text-slate-200 font-medium">
+            {filterEntidadName ?? `Entidad #${filterEntidadId}`}
+          </span>
+          <div className="flex-1" />
+          <Link
+            to="/crm/oportunidad"
+            className="text-sm text-slate-300 hover:text-teal-300 flex items-center gap-1 transition-colors"
+          >
+            <X size={14} />
+            Quitar filtro
+          </Link>
+        </div>
+      )}
 
       {/* Bulk Actions Bar */}
       {selectedOppIds.size > 0 && (
@@ -1525,7 +1556,6 @@ export function CRMPage() {
               ref={kanbanScrollRef}
               onScroll={(e) => {
                 const sl = e.currentTarget.scrollLeft
-                setKanbanScrollLeft(sl)
                 if (kanbanShimRef.current) kanbanShimRef.current.scrollLeft = sl
               }}
               className="kanban-scroll-container flex gap-3 md:gap-4 overflow-x-auto -mx-4 px-4 pt-2 pb-0 min-w-full"
@@ -1567,7 +1597,6 @@ export function CRMPage() {
               onScroll={(e) => {
                 const sl = e.currentTarget.scrollLeft
                 if (kanbanScrollRef.current) kanbanScrollRef.current.scrollLeft = sl
-                setKanbanScrollLeft(sl)
               }}
               className="overflow-x-auto h-1.5 rounded-full bg-slate-800/60 border border-slate-700/60"
               style={{ scrollbarWidth: 'thin', scrollbarColor: '#64748b #1e293b' }}
@@ -1928,7 +1957,7 @@ export function CRMPage() {
                     onChange={e => setQuickSegTexto(e.target.value)}
                     placeholder="Notas del seguimiento..."
                     rows={2}
-                    className="w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-slate-200 text-sm focus:outline-none focus:border-teal-500 resize-none"
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-slate-200 text-sm focus:outline-none focus:border-teal-500"
                   />
                   <div className="grid grid-cols-2 gap-2">
                     <input
@@ -2153,7 +2182,9 @@ export function CRMPage() {
           contactoId={seguimientoContacto.id}
           contactoNombre={seguimientoContacto.nombre}
           oportunidadId={selectedOportunidadId ?? undefined}
+          oportunidadCodigo={selectedOpp?.codigo}
           entidadId={selectedOpp?.entidad_id}
+          entidadNombre={selectedOpp?.entidad_nombre}
           onClose={() => {
             setShowSeguimientoModal(false)
             setSeguimientoContacto(null)
@@ -2167,7 +2198,7 @@ export function CRMPage() {
         <BulkMoveModal
           selectedCount={selectedOppIds.size}
           pipelines={pipelines}
-          onClose={() => { setShowBulkMove(false); setBulkTargetEtapaId(null) }}
+          onClose={() => { setShowBulkMove(false) }}
           onMove={(targetPipelineEtapaId) => {
             bulkMove.mutate({
               oportunidad_ids: Array.from(selectedOppIds),

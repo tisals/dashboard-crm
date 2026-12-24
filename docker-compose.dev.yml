@@ -1,0 +1,56 @@
+# Local development stack for dashboard-crm.
+#
+# Usage:
+#   1. cp .env.dev.example .env.dev  (and adjust URLs if needed)
+#   2. docker compose -f docker-compose.dev.yml build dashboard
+#   3. One-time node_modules volume bootstrap (see "volumes" at the bottom):
+#        docker volume create dashboard-crm_node_modules
+#        docker run --rm -v dashboard-crm_node_modules:/dst dashboard-crm-dashboard \
+#          sh -c "cp -a /app/node_modules/. /dst/"
+#   4. docker compose -f docker-compose.dev.yml up -d
+#   5. Open http://localhost:5174/bot-sessions in your browser
+#
+# Notes:
+#   - The vite dev server runs in container with HMR; edits in src/
+#     hot-reload. The node_modules volume keeps deps inside the container.
+#   - The container does NOT run crm-laravel or Mercurio; those must be
+#     running separately. If they are down the page shows graceful
+#     empty / loading / service-unavailable states — it does NOT crash.
+#   - For the bot-sessions section to render real data, crm-laravel
+#     must be running at $VITE_MERCURY_API_BASE_URL with the 4 endpoints
+#     live at /api/v1/agents/sessions* and /api/v1/agents/kpis (CQRS
+#     read-side snapshot proxying Mercurio's agents_sessions.py).
+
+services:
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+    container_name: minerva-dashboard
+    ports:
+      - "5174:5174"
+    volumes:
+      - .:/app
+      - dashboard-crm_node_modules:/app/node_modules
+      # Vite reads .env (not process.env) — mount the local .env.dev as .env
+      # inside the container so VITE_API_BASE_URL + VITE_MERCURY_API_BASE_URL
+      # are picked up at dev-start time.
+      - ./.env.dev:/app/.env:ro
+    environment:
+      - NODE_ENV=development
+      - CHOKIDAR_USEPOLLING=true
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+    restart: unless-stopped
+
+volumes:
+  # Named volume instead of an anonymous one (/app/node_modules). Docker
+  # Desktop re-seeds an anonymous volume from the image on every recreate and
+  # that copy crawls at ~3 MB/min, so the container never finishes creating.
+  # A named volume is seeded once and reused across recreates. Bootstrap it
+  # with the two commands in the header (the copy inside a container takes
+  # ~50 s; the daemon's own seeding path takes over an hour). To refresh deps
+  # after a package.json change: docker exec minerva-dashboard npm install
+  dashboard-crm_node_modules:
+    name: dashboard-crm_node_modules
+    external: true

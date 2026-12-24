@@ -12,14 +12,19 @@ interface SlidePanelProps {
 }
 
 export function SlidePanel({ open, onClose, title, children, width = 'w-full md:w-[30%]', mode = 'overlay' }: SlidePanelProps) {
-  // Close on Escape
+  // Close on Escape + lock body scroll while open
   useEffect(() => {
     if (!open) return
     function handleKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose()
     }
     document.addEventListener('keydown', handleKey)
-    return () => document.removeEventListener('keydown', handleKey)
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', handleKey)
+      document.body.style.overflow = previousOverflow
+    }
   }, [open, onClose])
 
   if (!open) return null
@@ -46,9 +51,9 @@ export function SlidePanel({ open, onClose, title, children, width = 'w-full md:
   return createPortal(
     <>
       {/* Backdrop */}
-      <div className="fixed inset-0 bg-black/50 z-40" onClick={onClose} />
+      <div className="fixed inset-0 bg-black/50 z-50" onClick={onClose} />
       {/* Panel */}
-      <div className={`fixed right-0 top-0 h-full ${width} min-w-[320px] max-w-[640px] bg-slate-900 border-l border-slate-700 z-50 flex flex-col shadow-2xl animate-slide-in`}>
+      <div className={`fixed right-0 top-0 h-full ${width} min-w-[320px] max-w-[640px] bg-slate-900 border-l border-slate-700 z-[60] flex flex-col shadow-2xl animate-slide-in`}>
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-700 shrink-0">
           <h2 className="text-lg font-semibold text-slate-200">{title}</h2>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, KeyRound } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, KeyRound } from 'lucide-react'
 import {
   getUsuario,
   getApps,
@@ -181,6 +181,12 @@ export function UsuarioPermisosPage() {
             <nav className="flex gap-1 -mb-px" aria-label="Apps">
               {apps.map((app) => {
                 const isActive = app.id === activeAppId
+                // Las apps con override se marcan: la lista de apps es
+                // larga y sin esto no se sabe donde esta lo que se
+                // concedio (la pestana "vesta" quedaba fuera de la
+                // pantalla y parecia que no habia nada).
+                const scoped = identityRes?.apps.find((a) => a.id === app.id)?.permisos_scoped ?? []
+                const tieneOverride = scoped.length > 0
                 return (
                   <button
                     key={app.id}
@@ -207,6 +213,15 @@ export function UsuarioPermisosPage() {
                     >
                       {app.tipo}
                     </span>
+                    {tieneOverride && (
+                      <span
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                        title={`${scoped.length} permisos con override para este usuario`}
+                      >
+                        <CheckCircle2 size={11} />
+                        {scoped.length}
+                      </span>
+                    )}
                   </button>
                 )
               })}

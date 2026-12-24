@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   createEntidad,
   updateEntidad,
@@ -10,10 +10,13 @@ import {
   assignEntidadUsuario,
   removeEntidadUsuario,
   getMaestros,
+  enriquecerEntidad,
 } from '../api/crmApi'
 import type { Entidad, EntidadCreate, Ciudad, Usuario, Maestro } from '../api/types'
 import { SlidePanel } from './SlidePanel'
 import { Search } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
+import { showToast } from './Toast'
 
 interface EntidadFormModalProps {
   entidad?: Entidad
@@ -42,12 +45,19 @@ type FormState = {
   usuario_ids: number[]
   /** ID seleccionado en el dropdown para agregar (transitorio, no persistido). */
   nuevo_comercial_id: string
+  /** La clase de riesgo (lo que el registro no publica de todos). */
+  clase_riesgo_ul_num: string
+  clase_riesgo_ul_desc: string
 }
 
 type FormErrors = Partial<Record<keyof FormState | '_global' | '_assignment', string>>
 
 export function EntidadFormModal({ entidad, onSuccess, onClose, mode = 'overlay' }: EntidadFormModalProps) {
   const isEdit = !!entidad
+  const { hasPermission } = useAuth()
+  // The enrichment (the registry lookup) is an administration: whoever
+  // administers the directory can ask for it and correct what it brought.
+  const puedeEnriquecer = hasPermission('directorio', 'update')
   const [form, setForm] = useState<FormState>({
     tipo_persona: 'Natural',
     tipo_id: '',
@@ -66,6 +76,8 @@ export function EntidadFormModal({ entidad, onSuccess, onClose, mode = 'overlay'
     estado: 'Prospecto',
     usuario_ids: [],
     nuevo_comercial_id: '',
+    clase_riesgo_ul_num: '',
+    clase_riesgo_ul_desc: '',
   })
   const [errors, setErrors] = useState<FormErrors>({})
   const [loading, setLoading] = useState(false)
@@ -186,14 +198,29 @@ useEffect(() => {
     estado: entidad.estado ?? 'Prospecto',
     usuario_ids: [], // se populará desde el useEffect de comerciales cuando cargue la query
     nuevo_comercial_id: '',
+    clase_riesgo_ul_num: entidad.clase_riesgo_ul_num?.toString() ?? '',
+    clase_riesgo_ul_desc: entidad.clase_riesgo_ul_desc ?? '',
   })
   // Resetear también el snapshot de comerciales para la nueva entidad
   setInitialAssignedUserIds([])
   setAssignedLoadedFor(null)
 }, [entidad?.id])
 
-  function validate(): boolean {
-    const errs: FormErrors = {}
+  /**
+   * Ask the registry for this company (on demand, not in a batch).
+   */
+  const enriquecerMut = useMutation({
+    mutationFn: () => enriquecerEntidad(entidad!.id),
+    onSuccess: () => {
+      showToast('Enriquecimiento solicitado', 'success')
+      onSuccess()
+    },
+    onError: (err: unknown) => {
+      showToast(err instanceof Error ? err.message : 'No se pudo enriquecer', 'error')
+    },
+  })
+
+  function validate(): boolean {    const errs: FormErrors = {}
     // NIT/identificación NO es obligatorio (es opcional para prospectos sin formalizar)
     if (!form.nombre?.trim()) errs.nombre = 'El nombre es obligatorio'
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
@@ -224,6 +251,12 @@ useEffect(() => {
         linea_negocio: form.linea_negocio || undefined,
         rut: form.rut || undefined,
         logo: form.logo || undefined,
+        // The enrichment annex (the CRM accepts it for whoever can
+        // administer the enrichment).
+        clase_riesgo_ul_num: form.clase_riesgo_ul_num
+          ? Number(form.clase_riesgo_ul_num)
+          : undefined,
+        clase_riesgo_ul_desc: form.clase_riesgo_ul_desc || undefined,
       }
       let savedEntity: Entidad
       if (isEdit) {
@@ -266,7 +299,7 @@ useEffect(() => {
           await removeEntidadUsuario({ usuario_id: uid, entidad_id: savedEntity.id })
         } catch (e: any) {
           if (isIdempotentError(e)) continue // ya estaba borrado, ok
-          errors.push(describeErr(e, `Quitar comercial ${uid}`))
+          errors.push(describeErr(e, `Quitar usuario ${uid}`))
         }
       }
       for (const uid of toAdd) {
@@ -274,7 +307,7 @@ useEffect(() => {
           await assignEntidadUsuario({ usuario_id: uid, entidad_id: savedEntity.id })
         } catch (e: any) {
           if (isIdempotentError(e)) continue // ya estaba asignado, ok
-          errors.push(describeErr(e, `Asignar comercial ${uid}`))
+          errors.push(describeErr(e, `Asignar usuario ${uid}`))
         }
       }
 
@@ -342,8 +375,82 @@ useEffect(() => {
             <input type="text" value={form.identificacion} onChange={(e) => setForm({...form, identificacion: e.target.value})}
               className="w-full px-3 py-2.5 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500" />
             {errors.identificacion && <p className="text-red-400 text-xs mt-1">{errors.identificacion}</p>}
+            {!form.identificacion && entidad?.nit && (
+              <p className="text-slate-500 text-xs mt-1">
+                NIT en el registro nacional: {entidad.nit}
+              </p>
+            )}
           </div>
         </div>
+
+        {/* The public data of the registry (and the button to ask for it) */}
+        {(entidad?.nit || entidad?.ciiu_codigo || entidad?.enrichment_status) && (
+          <div className="rounded-xl border border-slate-700 bg-slate-800/40 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <label className="text-sm text-slate-300">Datos del registro público</label>
+              {isEdit && puedeEnriquecer && (
+                <button
+                  onClick={() => enriquecerMut.mutate()}
+                  disabled={enriquecerMut.isPending}
+                  className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-slate-200 text-xs font-medium rounded-lg transition-colors"
+                >
+                  {enriquecerMut.isPending ? 'Buscando...' : 'Enriquecer'}
+                </button>
+              )}
+            </div>
+
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+              <Dato valor={entidad?.nit} etiqueta="NIT" />
+              <Dato valor={entidad?.ciiu_codigo} etiqueta="Actividad (CIIU)" />
+              <Dato valor={entidad?.sector_economico} etiqueta="Sector" />
+              <Dato valor={entidad?.camara_comercio} etiqueta="Cámara" />
+              <Dato valor={entidad?.matricula} etiqueta="Matrícula" />
+              <Dato valor={entidad?.estado_registro} etiqueta="Estado en el registro" />
+              <Dato valor={entidad?.enrichment_status} etiqueta="Enriquecimiento" />
+            </dl>
+
+            {/* The risk class: the registry does not publish it for every
+                company, and a human knows better. */}
+            <div>
+              <label className="block text-xs text-slate-400 mb-1">
+                Clase de riesgo (ARL)
+              </label>
+              <div className="flex gap-2">
+                <select
+                  value={form.clase_riesgo_ul_num}
+                  onChange={(e) => {
+                    const numero = e.target.value
+                    const romanos = ['', 'I', 'II', 'III', 'IV', 'V']
+                    setForm({
+                      ...form,
+                      clase_riesgo_ul_num: numero,
+                      clase_riesgo_ul_desc: numero ? romanos[Number(numero)] : '',
+                    })
+                  }}
+                  disabled={!puedeEnriquecer}
+                  className="flex-1 px-3 py-2 bg-slate-800 border border-slate-600 rounded-xl text-slate-200 focus:outline-none focus:border-teal-500 disabled:opacity-60"
+                >
+                  <option value="">Sin definir</option>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {['I', 'II', 'III', 'IV', 'V'][n - 1]}
+                    </option>
+                  ))}
+                </select>
+                {form.clase_riesgo_ul_desc && (
+                  <span className="px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-slate-300 text-xs self-center">
+                    {form.clase_riesgo_ul_desc}
+                  </span>
+                )}
+              </div>
+              {!puedeEnriquecer && (
+                <p className="text-slate-500 text-xs mt-1">
+                  Solo quien administra el directorio puede corregirlo.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
         <div>
           <label className="block text-sm text-slate-400 mb-1">Nombre *</label>
           <input type="text" value={form.nombre} onChange={(e) => setForm({...form, nombre: e.target.value})}
@@ -459,17 +566,17 @@ useEffect(() => {
           </div>
         </div>
 
-        {/* Comerciales Asignados (múltiples via entidad_usuario) */}
+        {/* Usuarios Asignados (múltiples via entidad_usuario) */}
         <div>
           <label className="block text-sm text-slate-400 mb-1">
-            Comerciales Asignados
-            <span className="ml-2 text-xs text-slate-500">(podés asignar varios)</span>
+            Usuarios Asignados
+            <span className="ml-2 text-xs text-slate-500">(puedes asignar varios)</span>
           </label>
 
           {/* Chips de comerciales ya asignados */}
           <div className="flex flex-wrap gap-2 mb-2 min-h-[2rem] p-2 bg-slate-900 border border-slate-700 rounded-xl">
             {form.usuario_ids.length === 0 && (
-              <span className="text-xs text-slate-500 italic">Sin comerciales asignados</span>
+              <span className="text-xs text-slate-500 italic">Sin usuarios asignados</span>
             )}
             {form.usuario_ids.map(uid => {
               const u = comerciales.find(c => c.id === uid)
@@ -501,12 +608,12 @@ useEffect(() => {
               disabled={comerciales.length === 0}
             >
               <option value="">
-                {comerciales.length === 0 ? 'No hay comerciales disponibles' : 'Seleccionar comercial...'}
+                {comerciales.length === 0 ? 'No hay usuarios disponibles' : 'Seleccionar usuario...'}
               </option>
               {comerciales
                 .filter(u => !form.usuario_ids.includes(u.id))
                 .map(u => (
-                  <option key={u.id} value={u.id}>{u.nombre} ({u.rol_nombre ?? 'Comercial'})</option>
+                  <option key={u.id} value={u.id}>{u.nombre} ({u.rol_nombre ?? 'Sin rol'})</option>
                 ))
               }
             </select>
@@ -537,5 +644,19 @@ useEffect(() => {
         </div>
       </form>
     </SlidePanel>
+  )
+}
+
+/**
+ * One datum of the registry: its label and its value.
+ */
+function Dato({ valor, etiqueta }: { valor?: string | number | null; etiqueta: string }) {
+  return (
+    <div>
+      <dt className="text-slate-500">{etiqueta}</dt>
+      <dd className="text-slate-200 truncate">
+        {valor === null || valor === undefined || valor === '' ? '—' : valor}
+      </dd>
+    </div>
   )
 }
