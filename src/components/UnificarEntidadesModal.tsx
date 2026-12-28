@@ -121,6 +121,17 @@ export function UnificarEntidadesModal({ open, entidad, duplicadas, onClose, onR
   const perdedoras = fichas.filter((f) => f.id !== ganadoraId)
   const ganadora = fichas.find((f) => f.id === ganadoraId)
 
+  // Los dominios que se contradicen: la ficha que queda solo puede
+  // tener uno (el otro se queda en la ficha enterrada).
+  const dominios = Array.from(
+    new Set(
+      fichas
+        .map((f) => f.dominio?.trim())
+        .filter((d): d is string => !!d),
+    ),
+  )
+  const dominiosDistintos = dominios.length > 1 ? dominios : []
+
   const fusionar = useMutation({
     mutationFn: async () => {
       // La que sobrevive se queda con todo: se fusiona con cada una de
@@ -266,6 +277,19 @@ export function UnificarEntidadesModal({ open, entidad, duplicadas, onClose, onR
                 La ficha que queda va a heredar de la otra:{' '}
                 <span className="font-medium">{heredados.join(', ')}</span>. Lo que ya tiene no se
                 toca.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {dominiosDistintos.length > 0 && (
+          <div className="mx-6 mb-4 rounded-xl border border-amber-800/60 bg-amber-900/20 p-3">
+            <div className="flex items-start gap-2">
+              <AlertTriangle size={16} className="text-amber-400 mt-0.5 shrink-0" />
+              <p className="text-xs text-amber-200">
+                Las dos fichas tienen dominios distintos ({dominiosDistintos.join(' y ')}): solo
+                queda el de la ficha que sobrevive. El otro no se borra (la ficha enterrada lo
+                conserva y la unificación se puede deshacer), pero la ficha viva solo tendra uno.
               </p>
             </div>
           </div>

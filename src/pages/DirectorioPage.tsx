@@ -16,7 +16,9 @@ import {
   Sparkles,
   GitMerge,
   EyeOff,
+  Undo2,
   Copy,
+  Hash,
 } from 'lucide-react';
 import {
   getEntidades,
@@ -118,11 +120,18 @@ export function DirectorioPage() {
   });
 
   // El par de duplicadas que NO son la misma empresa: un humano lo
-  // reviso y lo dio por bueno. El par sale del filtro de duplicadas.
+  // reviso y lo dio por bueno. El par sale del filtro de duplicadas
+  // (y vuelve, si el dueño se arrepiente).
   const ignorarDuplicadoMut = useMutation({
-    mutationFn: (nit: string) => ignorarDuplicado(nit),
-    onSuccess: () => {
-      showToast('El par de fichas quedó marcado como revisado', 'success');
+    mutationFn: (params: { nit: string; revisar: boolean }) =>
+      ignorarDuplicado(params.nit, params.revisar),
+    onSuccess: (_data, params) => {
+      showToast(
+        params.revisar
+          ? 'El par de fichas quedó marcado como revisado'
+          : 'El par de fichas volvió a la lista de duplicadas',
+        'success',
+      );
       queryClient.invalidateQueries({ queryKey: ['entidades'] });
     },
     onError: (err: unknown) => {
@@ -204,6 +213,7 @@ export function DirectorioPage() {
   // En la vista de duplicadas, el par es UNA ficha: las dos del mismo
   // NIT se muestran juntas (la que quedo primero trae a la gemela).
   const esVistaDuplicadas = enrichmentFilter.startsWith('mismo_nit');
+  const esVistaVerificadas = enrichmentFilter === 'mismo_nit_verificadas';
   const entidadesVisibles: Entidad[] = esVistaDuplicadas
     ? entidades.filter((entidad, indice, lista) => {
         const clave = entidad.nit ?? `id-${entidad.id}`;
@@ -370,11 +380,21 @@ export function DirectorioPage() {
         {esVistaDuplicadas && (
           <div className="mt-6 rounded-xl border border-amber-800/60 bg-amber-900/20 p-4">
             <p className="text-sm text-amber-200">
-              Estas fichas comparten el NIT del registro: es la misma empresa en dos fichas.
-              Con <span className="font-medium">Unificar</span> queda una sola, y se queda con
-              los contactos, las oportunidades y la información del registro que le falte. Con{' '}
-              <span className="font-medium">No son la misma empresa</span> el par queda revisado
-              y sale de esta lista.
+              {esVistaVerificadas ? (
+                <>
+                  Estos pares ya fueron revisados: alguien dijo que no son la misma empresa.
+                  Con <span className="font-medium">Volver a las duplicadas</span> el par
+                  regresa a la lista, por si la decisión se arrepiente.
+                </>
+              ) : (
+                <>
+                  Estas fichas comparten el NIT del registro: es la misma empresa en dos fichas.
+                  Con <span className="font-medium">Unificar</span> queda una sola, y se queda con
+                  los contactos, las oportunidades y la información del registro que le falte.
+                  Con <span className="font-medium">No son la misma empresa</span> el par queda
+                  revisado y sale de esta lista.
+                </>
+              )}
             </p>
           </div>
         )}
@@ -418,6 +438,9 @@ export function DirectorioPage() {
                 title={entity.nombre}
                 subtitle={entity.identificacion}
                 lines={[
+                  ...(esVistaDuplicadas && entity.nit
+                    ? [{ icon: <Hash size={12} />, text: `NIT del registro: ${entity.nit}` }]
+                    : []),
                   ...((entity.duplicados?.length ?? 0) > 0
                     ? [
                         {
@@ -479,18 +502,37 @@ export function DirectorioPage() {
                   },
                   ...(isAdmin && (entity.duplicados?.length ?? 0) > 0
                     ? [
-                        {
-                          icon: <GitMerge size={14} />,
-                          label: 'Unificar con la otra ficha',
-                          onClick: () => setUnificarEntidad(entity),
-                        },
-                        {
-                          icon: <EyeOff size={14} />,
-                          label: 'No son la misma empresa',
-                          onClick: () => {
-                            if (entity.nit) ignorarDuplicadoMut.mutate(entity.nit);
-                          },
-                        },
+                        ...(esVistaVerificadas
+                          ? []
+                          : [
+                              {
+                                icon: <GitMerge size={14} />,
+                                label: 'Unificar con la otra ficha',
+                                onClick: () => setUnificarEntidad(entity),
+                              },
+                              {
+                                icon: <EyeOff size={14} />,
+                                label: 'No son la misma empresa',
+                                onClick: () => {
+                                  if (entity.nit)
+                                    ignorarDuplicadoMut.mutate({ nit: entity.nit, revisar: true });
+                                },
+                              },
+                            ]),
+                        // La decision se puede deshacer: el par vuelve a
+                        // la lista de duplicadas.
+                        ...(esVistaVerificadas
+                          ? [
+                              {
+                                icon: <Undo2 size={14} />,
+                                label: 'Volver a las duplicadas',
+                                onClick: () => {
+                                  if (entity.nit)
+                                    ignorarDuplicadoMut.mutate({ nit: entity.nit, revisar: false });
+                                },
+                              },
+                            ]
+                          : []),
                       ]
                     : []),
                   {

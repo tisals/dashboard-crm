@@ -201,12 +201,13 @@ export async function fusionarEntidades(ganadoraId: number, perdedoraId: number)
 
 /**
  * Marca un par de duplicadas como REVISADO: un humano dijo que no son
- * la misma empresa y el par sale del filtro de duplicadas.
+ * la misma empresa y el par sale del filtro de duplicadas. Con
+ * `revisar: false` se deshace (el dueño se arrepiente).
  */
-export async function ignorarDuplicado(nit: string) {
+export async function ignorarDuplicado(nit: string, revisar = true) {
   const { data } = await crmApi.post<ApiResponse<{ nit: string; entidades: number }>>(
     '/entidad/ignorar-duplicado',
-    { nit },
+    { nit, revisar },
   )
   return data
 }
