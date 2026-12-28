@@ -157,7 +157,7 @@ export async function getDashboard(params?: {
 
 // ── Entidades ────────────────────────────────────
 
-export async function getEntidades(params?: { search?: string; per_page?: number; estado?: string; enrichment_status?: string; sort_by?: string; sort_order?: string; page?: number; para_usuarios?: boolean }) {
+export async function getEntidades(params?: { search?: string; per_page?: number; estado?: string; enrichment_status?: string; mismo_nit?: boolean; verificadas?: boolean; sort_by?: string; sort_order?: string; page?: number; para_usuarios?: boolean }) {
   const { data } = await crmApi.get<ApiResponse<{ data: Entidad[]; total: number }>>('/entidad', { params })
   return data
 }
@@ -179,6 +179,36 @@ export async function updateEntidad(id: number, payload: Partial<EntidadCreate>)
 
 export async function deleteEntidad(id: number) {
   const { data } = await crmApi.delete<ApiResponse<null>>(`/entidad/${id}`)
+  return data
+}
+
+/**
+ * Unifica dos fichas que son la misma empresa: la ganadora se queda con
+ * los contactos, las oportunidades y el enriquecimiento; la otra queda
+ * enterrada (se puede deshacer).
+ */
+export async function fusionarEntidades(ganadoraId: number, perdedoraId: number) {
+  const { data } = await crmApi.post<ApiResponse<{
+    ganadora_id: number
+    perdedora_id: number
+    resumen: Record<string, number>
+  }>>('/entidad/fusionar', {
+    ganadora_id: ganadoraId,
+    perdedora_id: perdedoraId,
+  })
+  return data
+}
+
+/**
+ * Marca un par de duplicadas como REVISADO: un humano dijo que no son
+ * la misma empresa y el par sale del filtro de duplicadas. Con
+ * `revisar: false` se deshace (el dueño se arrepiente).
+ */
+export async function ignorarDuplicado(nit: string, revisar = true) {
+  const { data } = await crmApi.post<ApiResponse<{ nit: string; entidades: number }>>(
+    '/entidad/ignorar-duplicado',
+    { nit, revisar },
+  )
   return data
 }
 

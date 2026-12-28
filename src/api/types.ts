@@ -163,6 +163,38 @@ export interface Entidad {
    * desaparecida para darla de baja en vez de seguir perdiendo esfuerzo.
    */
   estado_registro?: string
+
+  /**
+   * Las OTRAS fichas que comparten el NIT del registro con esta (el par
+   * de duplicadas). Solo viene en el listado con el filtro de duplicadas:
+   * sin esto, la pantalla no puede ofrecer la unificación (no sabría
+   * cuál es la gemela).
+   */
+  duplicados?: EntidadDuplicada[]
+}
+
+/**
+ * The other half of a duplicate pair: another entity with the same
+ * registry NIT.
+ */
+export interface EntidadDuplicada {
+  id: number
+  nombre: string
+  identificacion: string
+  estado: string
+  tipo_persona: 'Natural' | 'Juridica'
+  enrichment_status?: EnrichmentStatus
+  /** Cuando un humano ya revisó el par y dijo que no son la misma. */
+  nit_verificado_at?: string | null
+  ciiu_codigo?: string | null
+  clase_riesgo_ul_desc?: string | null
+  matricula?: string | null
+  camara_comercio?: string | null
+  dominio?: string | null
+  red_social_url?: string | null
+  cantidad_empleados?: number | null
+  contactos_count?: number
+  oportunidades_count?: number
 }
 
 /**
