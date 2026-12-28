@@ -14,6 +14,9 @@ import {
   MessageSquare,
   UserPlus,
   Sparkles,
+  GitMerge,
+  EyeOff,
+  Copy,
 } from 'lucide-react';
 import {
   getEntidades,
@@ -26,6 +29,7 @@ import {
   enriquecerEntidad,
   enriquecerVarias,
   updateEntidad,
+  ignorarDuplicado,
 } from '../api/crmApi';
 import { useAuth } from '../context/AuthContext';
 import { ContactCard } from '../components/ContactCard';
@@ -38,10 +42,15 @@ import { ReasignarOportunidadModal } from '../components/ReasignarOportunidadMod
 import { ConfirmModal } from '../components/ConfirmModal';
 import { EnriquecimientoPanel, estaActiva, riesgoVariant } from '../components/EnriquecimientoPanel';
 import { HomonimiaModal } from '../components/HomonimiaModal';
+import { UnificarEntidadesModal } from '../components/UnificarEntidadesModal';
 import { showToast } from '../components/Toast';
-import type { Contacto, Entidad, EntidadCreate, Oportunidad, Usuario } from '../api/types';
+import type { Contacto, Entidad, EntidadCreate, EntidadDuplicada, Oportunidad, Usuario } from '../api/types';
 
 const PER_PAGE = 50;
+
+// Una lista estable: el modal de unificar la usa como dependencia y
+// una lista nueva en cada render lo volveria a abrir.
+const SIN_DUPLICADAS: EntidadDuplicada[] = [];
 
 export function DirectorioPage() {
   /* ----------   STATE   ---------- */
@@ -65,6 +74,7 @@ export function DirectorioPage() {
   const [deletingContact, setDeletingContact] = useState(false);
   const [entityToDelete, setEntityToDelete] = useState<Entidad | null>(null);
   const [homonimiaEntidad, setHomonimiaEntidad] = useState<Entidad | null>(null);
+  const [unificarEntidad, setUnificarEntidad] = useState<Entidad | null>(null);
   const [reenriquecerMasivo, setReenriquecerMasivo] = useState(false);
   const [darDeBajaEntidad, setDarDeBajaEntidad] = useState<Entidad | null>(null);
   const queryClient = useQueryClient();
@@ -104,6 +114,19 @@ export function DirectorioPage() {
     },
     onError: (err: unknown) => {
       showToast(err instanceof Error ? err.message : 'No se pudo encolar', 'error');
+    },
+  });
+
+  // El par de duplicadas que NO son la misma empresa: un humano lo
+  // reviso y lo dio por bueno. El par sale del filtro de duplicadas.
+  const ignorarDuplicadoMut = useMutation({
+    mutationFn: (nit: string) => ignorarDuplicado(nit),
+    onSuccess: () => {
+      showToast('El par de fichas quedó marcado como revisado', 'success');
+      queryClient.invalidateQueries({ queryKey: ['entidades'] });
+    },
+    onError: (err: unknown) => {
+      showToast(err instanceof Error ? err.message : 'No se pudo marcar', 'error');
     },
   });
 
@@ -155,8 +178,12 @@ export function DirectorioPage() {
         // 'mismo_nit' no es un estado de enriquecimiento: son las fichas
         // que comparten el NIT con otra (las duplicadas por el registro).
         enrichment_status:
-          enrichmentFilter && enrichmentFilter !== 'mismo_nit' ? enrichmentFilter : undefined,
-        mismo_nit: enrichmentFilter === 'mismo_nit' ? true : undefined,
+          enrichmentFilter && !enrichmentFilter.startsWith('mismo_nit')
+            ? enrichmentFilter
+            : undefined,
+        mismo_nit: enrichmentFilter.startsWith('mismo_nit') ? true : undefined,
+        // Las duplicadas que un humano ya reviso (dijo que no son la misma).
+        verificadas: enrichmentFilter === 'mismo_nit_verificadas' ? true : undefined,
         sort_by: sortBy,
         sort_order: sortOrder,
         per_page: PER_PAGE,
@@ -173,6 +200,16 @@ export function DirectorioPage() {
     const entidades: Entidad[] =
     entidadesPages?.pages.flatMap((p) => p.data?.data ?? []) ?? [];
   const totalEntidades = entidadesPages?.pages[0]?.data?.total ?? 0;
+
+  // En la vista de duplicadas, el par es UNA ficha: las dos del mismo
+  // NIT se muestran juntas (la que quedo primero trae a la gemela).
+  const esVistaDuplicadas = enrichmentFilter.startsWith('mismo_nit');
+  const entidadesVisibles: Entidad[] = esVistaDuplicadas
+    ? entidades.filter((entidad, indice, lista) => {
+        const clave = entidad.nit ?? `id-${entidad.id}`;
+        return lista.findIndex((e) => (e.nit ?? `id-${e.id}`) === clave) === indice;
+      })
+    : entidades;
   /* ----------   HELPERS   ---------- */
   const selectedEntity = entidades.find(
     (e) => Number(e.id) === (selectedEntityId ?? NaN)
@@ -310,6 +347,7 @@ export function DirectorioPage() {
             {/* Las duplicadas: dos fichas con el mismo NIT. La unificacion
                 las resuelve (gana la que tiene la forma juridica). */}
             <option value="mismo_nit">Con el mismo NIT (duplicadas)</option>
+            <option value="mismo_nit_verificadas">Duplicadas ya revisadas</option>
           </select>
           <select
             value={`${sortBy}:${sortOrder}`}
@@ -329,6 +367,18 @@ export function DirectorioPage() {
           </select>
         </div>
 
+        {esVistaDuplicadas && (
+          <div className="mt-6 rounded-xl border border-amber-800/60 bg-amber-900/20 p-4">
+            <p className="text-sm text-amber-200">
+              Estas fichas comparten el NIT del registro: es la misma empresa en dos fichas.
+              Con <span className="font-medium">Unificar</span> queda una sola, y se queda con
+              los contactos, las oportunidades y la información del registro que le falte. Con{' '}
+              <span className="font-medium">No son la misma empresa</span> el par queda revisado
+              y sale de esta lista.
+            </p>
+          </div>
+        )}
+
         {/* Cards Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
           {isLoading ? (
@@ -343,10 +393,14 @@ export function DirectorioPage() {
                 </div>
               </div>
             ))
-          ) : entidades.length === 0 ? (
+          ) : entidadesVisibles.length === 0 ? (
             <div className="col-span-full text-center py-12">
               <Building2 className="mx-auto text-slate-600 mb-3" size={48} />
-              <p className="text-slate-400">No se encontraron entidades</p>
+              <p className="text-slate-400">
+                {esVistaDuplicadas
+                  ? 'No hay fichas con el mismo NIT del registro'
+                  : 'No se encontraron entidades'}
+              </p>
               {search && (
                 <button
                   onClick={() => setSearch('')}
@@ -357,22 +411,28 @@ export function DirectorioPage() {
               )}
             </div>
           ) : (
-            entidades.map((entity) => (
+            entidadesVisibles.map((entity) => (
               <CommonCard
                 key={entity.id}
                 onClick={() => handleView(entity)}
                 title={entity.nombre}
                 subtitle={entity.identificacion}
-                info1={
-                  entity.ciudad_nombre
-                    ? { icon: <MapPin size={12} />, text: entity.ciudad_nombre }
-                    : undefined
-                }
-                info2={
-                  entity.direccion
-                    ? { icon: <MapPin size={12} />, text: entity.direccion }
-                    : undefined
-                }
+                lines={[
+                  ...((entity.duplicados?.length ?? 0) > 0
+                    ? [
+                        {
+                          icon: <Copy size={12} />,
+                          text: `Otra ficha con el mismo NIT: ${entity.duplicados![0].nombre}`,
+                        },
+                      ]
+                    : []),
+                  ...(entity.ciudad_nombre
+                    ? [{ icon: <MapPin size={12} />, text: entity.ciudad_nombre }]
+                    : []),
+                  ...(entity.direccion
+                    ? [{ icon: <MapPin size={12} />, text: entity.direccion }]
+                    : []),
+                ]}
                 tags={[
                   {
                     label: entity.estado,
@@ -407,6 +467,9 @@ export function DirectorioPage() {
                   ...(entity.contactos_count != null
                     ? [{ label: `${entity.contactos_count} Contactos`, variant: 'purple' as const }]
                     : []),
+                  ...((entity.duplicados?.length ?? 0) > 0
+                    ? [{ label: 'NIT repetido', variant: 'amber' as const }]
+                    : []),
                 ]}
                 menuItems={[
                   {
@@ -414,6 +477,22 @@ export function DirectorioPage() {
                     label: 'Seguimiento',
                     onClick: () => setSeguimientoEntidad(entity),
                   },
+                  ...(isAdmin && (entity.duplicados?.length ?? 0) > 0
+                    ? [
+                        {
+                          icon: <GitMerge size={14} />,
+                          label: 'Unificar con la otra ficha',
+                          onClick: () => setUnificarEntidad(entity),
+                        },
+                        {
+                          icon: <EyeOff size={14} />,
+                          label: 'No son la misma empresa',
+                          onClick: () => {
+                            if (entity.nit) ignorarDuplicadoMut.mutate(entity.nit);
+                          },
+                        },
+                      ]
+                    : []),
                   {
                     icon: <Pencil size={14} />,
                     label: 'Editar',
@@ -449,7 +528,7 @@ export function DirectorioPage() {
         </div>
 
         {/* Load more */}
-        {!isLoading && entidades.length > 0 && hasNextPage && (
+        {!isLoading && entidadesVisibles.length > 0 && hasNextPage && (
           <div className="flex justify-center mt-6">
             <button
               onClick={() => fetchNextPage()}
@@ -468,7 +547,9 @@ export function DirectorioPage() {
 
         {!isLoading && (
           <p className="text-xs text-slate-500 text-center mt-4">
-            {entidades.length} de {totalEntidades} entidad{totalEntidades !== 1 ? 'es' : ''}
+            {esVistaDuplicadas
+              ? `${entidadesVisibles.length} par${entidadesVisibles.length !== 1 ? 'es' : ''} con el mismo NIT del registro`
+              : `${entidades.length} de ${totalEntidades} entidad${totalEntidades !== 1 ? 'es' : ''}`}
           </p>
         )}
       </div>
@@ -843,6 +924,15 @@ export function DirectorioPage() {
         onResolved={() => {
           queryClient.invalidateQueries({ queryKey: ['entidades'] });
           queryClient.invalidateQueries({ queryKey: ['entidad-candidatos'] });
+        }}
+      />
+      <UnificarEntidadesModal
+        open={!!unificarEntidad}
+        entidad={unificarEntidad}
+        duplicadas={unificarEntidad?.duplicados ?? SIN_DUPLICADAS}
+        onClose={() => setUnificarEntidad(null)}
+        onResolved={() => {
+          queryClient.invalidateQueries({ queryKey: ['entidades'] });
         }}
       />
       <ConfirmModal
