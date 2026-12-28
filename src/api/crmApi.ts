@@ -157,7 +157,7 @@ export async function getDashboard(params?: {
 
 // ── Entidades ────────────────────────────────────
 
-export async function getEntidades(params?: { search?: string; per_page?: number; estado?: string; enrichment_status?: string; sort_by?: string; sort_order?: string; page?: number; para_usuarios?: boolean }) {
+export async function getEntidades(params?: { search?: string; per_page?: number; estado?: string; enrichment_status?: string; mismo_nit?: boolean; sort_by?: string; sort_order?: string; page?: number; para_usuarios?: boolean }) {
   const { data } = await crmApi.get<ApiResponse<{ data: Entidad[]; total: number }>>('/entidad', { params })
   return data
 }

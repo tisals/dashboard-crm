@@ -152,7 +152,11 @@ export function DirectorioPage() {
       return await getEntidades({
         search: search || undefined,
         estado: estadoFilter || undefined,
-        enrichment_status: enrichmentFilter || undefined,
+        // 'mismo_nit' no es un estado de enriquecimiento: son las fichas
+        // que comparten el NIT con otra (las duplicadas por el registro).
+        enrichment_status:
+          enrichmentFilter && enrichmentFilter !== 'mismo_nit' ? enrichmentFilter : undefined,
+        mismo_nit: enrichmentFilter === 'mismo_nit' ? true : undefined,
         sort_by: sortBy,
         sort_order: sortOrder,
         per_page: PER_PAGE,
@@ -303,6 +307,9 @@ export function DirectorioPage() {
             <option value="needs_selection">Con homonimia (eligen la razón social)</option>
             <option value="failed">No encontradas en el registro</option>
             <option value="pending">Sin enriquecer</option>
+            {/* Las duplicadas: dos fichas con el mismo NIT. La unificacion
+                las resuelve (gana la que tiene la forma juridica). */}
+            <option value="mismo_nit">Con el mismo NIT (duplicadas)</option>
           </select>
           <select
             value={`${sortBy}:${sortOrder}`}
